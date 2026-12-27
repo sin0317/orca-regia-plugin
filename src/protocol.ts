@@ -10,6 +10,8 @@ export type AgenteScheda = {
   da: number | null
   worker: boolean
   terminale: string | null
+  /** Finito, e il risultato non è ancora stato aperto. Non è «aspetta te». Assente: no. */
+  daLeggere?: true
   /** Il modello, com'è in `orchestration worker-list` (`claude-opus-5-5`). Assente: non si sa. */
   modello?: string
   /** Lo sforzo con cui Orca l'ha avviato, da `orchestration worker-show` (`xhigh`). Assente: non si sa. */
@@ -58,7 +60,7 @@ export type ServerDiBot = { nome: string; via: string | null; vecchio?: boolean 
 export type ServerNelQuadro = { via: string; nome: string; letto: boolean; ok: boolean; zittoDa?: number }
 /**
  * La lingua del pannello scelta con l'interruttore «EN / 中文», e quando: la più recente vale per ogni pannello aperto
- * (in Orca e fuori). Senza: nessuno ha scelto, e ogni pannello parte dalla lingua del sistema.
+ * (in Orca e fuori). Senza: nessuno ha scelto, e questa copia parte da zh-CN.
  */
 export type LinguaScelta = { lingua: 'en' | 'zh-CN'; quando: number }
 
@@ -162,6 +164,11 @@ export type Bot = {
   figli?: Figlio[]
   /** Quanti sub-agenti delle sue sessioni hanno già finito. Null: non si sa. */
   subConclusi?: number | null
+  /**
+   * Risultati già detti e non ancora aperti, anche di una sotto-sessione di questo bot. Non sono «aspetta te».
+   * Assente: nessuno.
+   */
+  daLeggere?: { nome: string; apri: Bersaglio }[]
   automazioni: Quadro['automazioni']
   /** Riconosciuto solo dal Motore, perché la CLI non risponde: niente item né worker. */
   soloMotore?: boolean
@@ -242,6 +249,8 @@ export type Agente = {
   statoVecchio?: boolean
   /** La chat è stata letta da quel server abbinato. Senza: questo computer. */
   server?: string
+  /** Finito, e il risultato non è ancora stato aperto. Non conta come «aspetta te». */
+  daLeggere?: true
   /** Di una sessione di un bot, come la chiama il file di stato: è così che si riconosce la Home. L'avatar dell'Office non la porta. */
   chat?: string
   /**
@@ -275,7 +284,7 @@ export type Messaggio = {
  * `chat`: l'id di una chat del bot `bot` (la sua Home, o quella di un item). Con tutti e due il clic apre quella chat e non
  * solo la casa del bot; senza, o se Orca non ci riesce, vale il resto.
  */
-export type Bersaglio = { percorso: string | null; terminale: string | null; server?: string; bot?: string; chat?: string }
+export type Bersaglio = { percorso: string | null; terminale: string | null; server?: string; bot?: string; chat?: string; /** Solo aprendo un risultato «da leggere»: segna letto quel worktree, senza scrivere al bot. */ leggi?: true }
 
 export type Attesa = {
   /** Stabile finché la stessa cosa aspetta: serve a non ripetere l'avviso. */
@@ -522,7 +531,7 @@ export type Quadro = {
   /** A quali bot la regola di adesso è già stata mandata con «Apply to bots», e quando (ms), per id del bot. */
   regoleInviate?: Record<string, number>
   fonti: Fonti
-  conteggi: { agenti: number; lavoro: number; aspettano: number; errori: number; incroci: number }
+  conteggi: { agenti: number; lavoro: number; aspettano: number; errori: number; incroci: number; /** Risultati fatti e non aperti. Assente se zero: non entra in `aspettano`. */ daLeggere?: number }
   /** Tutto quello che aspetta una risposta, anche fuori dalla coda: serve agli avvisi. */
   attese: Attesa[]
   /** La coda: è lei che conta nella scheda «Coda» e nella barra di stato. */

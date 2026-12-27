@@ -2103,7 +2103,8 @@ test('worker: the stopped state file reaches the status bar only when a state fi
   const q = await a.worker.request('regia.aggiorna')
   assert.deepEqual([q.fonti.motore.spento, q.fonti.motore.ok, q.fonti.motore.ultimi], [false, false, true])
   const voce = a.host.callsOf('statusBar.update').at(-1) as { text: string; tone: string }
-  assert.deepEqual([voce.text.includes('state file stopped'), voce.tone], [true, 'danger'])
+  assert.equal(voce.tone, 'danger')
+  assert.ok(voce.text.includes('state file stopped') || voce.text.includes('状态文件停了'), voce.text)
   await a.worker.deactivate()
   // Not set: the same file is on disk and is never read, and nothing is said.
   const senza = finte({ [stato]: vecchio })
@@ -3285,4 +3286,60 @@ test('the card lists the sub-agents under their count, a few at most, in English
   assert.equal(typeof (ZH as any).stat.subMore, 'function')
   assert.match((ZH as any).stat.subMore(3), /3/)
   assert.notEqual((ZH as any).stat.subMore(3), T.stat.subMore(3))
+})
+
+test('a finished unread result is to read, not amber waiting, and a sub-session shows on its bot', async () => {
+  const { risultatoDaLeggere, normaSchede } = await import('./norma')
+  const fatto = { state: 'done', activity: { listed: true, status: 'done', unread: true, clearable: true } }
+  const letto = { state: 'done', activity: { listed: true, status: 'done', unread: false, clearable: true } }
+  const aspetta = { state: 'waiting', activity: { listed: true, status: 'waiting', unread: true, clearable: false } }
+  const permesso = { state: 'permission', activity: { listed: true, status: 'permission', unread: true, clearable: false } }
+  assert.equal(risultatoDaLeggere(fatto), true)
+  assert.equal(risultatoDaLeggere(letto), false)
+  assert.equal(risultatoDaLeggere(aspetta), false)
+  assert.equal(risultatoDaLeggere(permesso), false)
+  assert.equal(risultatoDaLeggere({ state: 'done', unread: true }), false)
+  const schede = normaSchede([
+    { worktreeId: 'folder:home', repo: 'Bots', displayName: 'Quill', path: HOME + '/.orca/bots/quill', bot: 'Quill', agents: [
+      { address: 't-wait', state: 'waiting', agentType: 'claude', conversationName: 'Quill', activity: { status: 'waiting', unread: true, clearable: false } },
+      { address: 't-work', state: 'working', agentType: 'claude', conversationName: 'busy', activity: { status: 'working', unread: false, clearable: false } }
+    ] },
+    { worktreeId: 'folder:child', parentWorktreeId: 'folder:home', repo: 'notes', displayName: 'side', path: HOME + '/notes', agents: [
+      { address: 't-done', state: 'done', agentType: 'claude', conversationName: 'the answer', activity: { status: 'done', unread: true, clearable: true } }
+    ] }
+  ])
+  assert.equal(schede[1].bot, 'Quill')
+  assert.equal(schede[0].agenti[0].stato, 'aspetta te')
+  assert.equal('daLeggere' in schede[0].agenti[0], false)
+  assert.equal(schede[0].agenti[1].stato, 'al lavoro')
+  assert.equal(schede[1].agenti[0].daLeggere, true)
+  const V = await import('../panel/viste.js')
+  const q = quadro()
+  const bot = q.bot[0]
+  bot.daLeggere = [{ nome: 'the answer', apri: { percorso: HOME + '/notes', terminale: 't-done', leggi: true } }]
+  q.conteggi.daLeggere = 1
+  const html = V.panoramica(q, NOW, {}) + V.tabellone(q, { aperto: 'leggi' }) + V.coda(q, NOW, {}) + V.piede(q)
+  assert.ok(html.includes('c-leggi') && html.includes('to read') && html.includes('the answer'))
+  assert.ok(html.includes('&quot;leggi&quot;:true'))
+  assert.ok(html.includes('c-aspetta'))
+  const barra = voceBarra(q)
+  assert.equal(barra.text.includes('to read'), true)
+  assert.equal(q.conteggi.aspettano, quadro().conteggi.aspettano)
+})
+
+test('opening a to-read result marks that worktree read and does not message the bot', async () => {
+  const f = finte()
+  const righe = (f.cli['worktree ps --limit 300'] as any).worktrees as any[]
+  const casa = { workspaceKind: 'folder', worktreeId: 'folder:yaodu', repo: 'notes', displayName: 'side', path: HOME + '/notes', bot: 'Quill', agents: [] }
+  righe.push(casa)
+  const { worker } = await monta(f)
+  await worker.request('regia.aggiorna')
+  const prima = f.invii.length
+  const esito = await worker.request('regia.apri', { percorso: casa.path, terminale: null, leggi: true })
+  assert.equal(esito.aperto, true)
+  assert.ok(f.lanci.some((a) => a[0] === 'worktree' && a[1] === 'set' && a.includes('--read') && a.includes(casa.worktreeId)))
+  assert.equal(f.invii.length, prima)
+  const dopo = f.lanci.length
+  await worker.request('regia.apri', { percorso: casa.path, terminale: null })
+  assert.equal(f.lanci.slice(dopo).some((a) => a.includes('--read')), false)
 })

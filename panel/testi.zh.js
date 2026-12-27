@@ -51,6 +51,7 @@ export const ZH = {
     room: due('个房间'),
     subAgentWorking: due('个子智能体工作中'),
     automationOff: due('个自动化已关闭'),
+    resultIs: due('条结果'),
     providerAgent: (nome) => due(`个 ${nome} 智能体`)
   },
 
@@ -85,7 +86,9 @@ export const ZH = {
     comingSoon: '即将加入',
     failed: '失败',
     failing: '未通过',
-    open: '未完成'
+    open: '未完成',
+    toRead: '要读',
+    nToRead: (n) => `${n} 要读`
   },
 
   fonti: {
@@ -132,11 +135,14 @@ export const ZH = {
     noDetail: '无详情',
     clearOffice: '清除办公室筛选 ✕',
     showInOffice: '在办公室中显示 ›',
-    moreInOffice: (n) => `办公室里还有 ${n} 个`
+    moreInOffice: (n) => `办公室里还有 ${n} 个`,
+    areToRead: (x) => `${x}要读`,
+    openResult: '打开这条结果'
   },
   piede: {
     toDecide: (n) => `${n} 项待决定`,
     today: (n) => `今天 ${n} 项`,
+    toRead: (n) => `${n} 要读`,
     nothing: '没有待决定的事',
     goTo: (laCoda) => `前往${laCoda}`,
     working: (n) => `${n} 个工作中`

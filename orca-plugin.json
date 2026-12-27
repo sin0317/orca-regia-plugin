@@ -3,7 +3,7 @@
   "id": "regia",
   "name": "Regia",
   "version": "0.9.8",
-  "description": "A control room for your Orca bots: what waits on you, the queue, teams, who reports to whom and how work flows to pull requests. An optional state file adds context use. Read-only, unless you pick a bot for the answers you click or confirm sending bots their hierarchy rule. Paired servers start off.",
+  "description": "Orca 机器人的控制室：等你决定的事、队列、团队、谁向谁汇报，以及工作如何流到拉取请求。另有「要读」：Bot 已经说完、结果还没打开，不计入等你决定。可选的状态文件补充上下文用量。只读，除非你在队列里指定接收选择的 Bot，或确认把层级规则发给 Bot。配对服务器默认关闭。",
   "author": {
     "name": "cryptosecco"
   },
@@ -81,7 +81,7 @@
         "text": "Regia",
         "icon": "gauge",
         "tone": "neutral",
-        "tooltip": "Regia: what is waiting on you",
+        "tooltip": "Regia：等你决定，以及要读的结果",
         "command": "show"
       }
     ],
@@ -102,8 +102,8 @@
     "settings": [
       {
         "key": "queueBot",
-        "title": "Bot that holds the queue",
-        "description": "The name or id of the bot whose items are your queue, if one bot orchestrates the others. Leave empty to see the open items of every bot, grouped by bot.",
+        "title": "拿着队列的 Bot",
+        "description": "如果有一个 Bot 在编排其他 Bot，写它的名字或 id：队列就是它的事项。留空则看每个 Bot 的未完成事项，按 Bot 分组。",
         "type": "string",
         "default": "",
         "maxLength": 80,
@@ -111,23 +111,23 @@
       },
       {
         "key": "titleFormat",
-        "title": "Read priority and project from item titles",
-        "description": "Reads titles written as “🔴 Project · what to do · ⏰ 24/12 17:00”: the dot is the priority (🔴 today, 🟠 within 3 days, 🟡 this week, ⚪ whenever), then the project, then an optional deadline as day/month and time. Any other title is shown as it is.",
+        "title": "从事项标题读取优先级和项目",
+        "description": "读取写成「🔴 项目 · 要做的事 · ⏰ 24/12 17:00」的标题：圆点是优先级（🔴 今天、🟠 三天内、🟡 本周、⚪ 不急），然后是项目，再是可选的截止日/月和时间。其他标题原样显示。",
         "type": "boolean",
         "default": true
       },
       {
         "key": "laneOrder",
-        "title": "Project order",
-        "description": "Project names separated by commas, in the order you want their lanes. Other projects follow in alphabetical order. Used only when one bot holds the queue.",
+        "title": "项目顺序",
+        "description": "项目名用逗号分开，按你要的泳道顺序。其余项目按字母排在后面。只在一个 Bot 拿着队列时使用。",
         "type": "string",
         "default": "",
         "maxLength": 600
       },
       {
         "key": "animations",
-        "title": "Animations",
-        "description": "“Follow the system” stops the animations when your system asks to reduce motion. “Off” stops them always.",
+        "title": "动画",
+        "description": "「跟随系统」在系统要求减少动态时停掉动画。「关闭」则始终停掉。",
         "type": "string",
         "default": "system",
         "enum": [
@@ -135,21 +135,21 @@
           "off"
         ],
         "enumLabels": [
-          "Follow the system",
-          "Off"
+          "跟随系统",
+          "关闭"
         ]
       },
       {
         "key": "notifications",
-        "title": "Notify when something new is waiting on you",
-        "description": "One desktop notification for each new question from a bot or an agent. The same one is never repeated.",
+        "title": "有新的事等你决定时通知",
+        "description": "Bot 或智能体每有一个新问题，发一条桌面通知。同一条不会重复。要读的结果不发这种通知。",
         "type": "boolean",
         "default": true
       },
       {
         "key": "refreshSeconds",
-        "title": "Slow refresh, in seconds",
-        "description": "While the panel is open, the queue, agent states and messages are re-read 4 seconds after the previous read ends. Everything else (other items, workers, chats, automations) is re-read in turns, and this is about how long a full turn takes, between 10 and 300. With no panel open the CLI is read once a minute.",
+        "title": "慢刷新，秒",
+        "description": "面板打开时，队列、智能体状态和消息在上一轮读完 4 秒后再读。其余（其他事项、worker、聊天、自动化）轮流读，这里大约是完整一轮的秒数，10 到 300。没有面板打开时，命令行每分钟读一次。",
         "type": "integer",
         "default": 20,
         "minimum": 10,
@@ -157,24 +157,24 @@
       },
       {
         "key": "expectedBots",
-        "title": "Bots not there yet",
-        "description": "Names separated by commas, shown dashed until a bot with that name exists in Orca.",
+        "title": "还没出现的 Bot",
+        "description": "名字用逗号分开。Orca 里还没有同名 Bot 时，用虚线显示。",
         "type": "string",
         "default": "",
         "maxLength": 200
       },
       {
         "key": "stateFile",
-        "title": "State file (optional)",
-        "description": "Path to a JSON state file that adds model, effort, context, cache and file overlaps for each agent. Leave empty to keep this source off: no file is looked for or read.",
+        "title": "状态文件（可选）",
+        "description": "一个 JSON 状态文件的路径，为每个智能体补充模型、强度、上下文、缓存和文件重叠。留空则关闭这个来源：不会去找或读取文件。",
         "type": "string",
         "default": "",
         "maxLength": 400
       },
       {
         "key": "orcaCli",
-        "title": "Orca CLI executable",
-        "description": "Leave empty to use Orca's own CLI, then `orca` on the PATH.",
+        "title": "Orca 命令行程序",
+        "description": "留空则用 Orca 自带的命令行，然后是 PATH 上的 `orca`。",
         "type": "string",
         "default": "",
         "maxLength": 400

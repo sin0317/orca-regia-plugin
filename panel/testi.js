@@ -40,6 +40,7 @@ const TESTI = {
     room: ['room', 'rooms'],
     subAgentWorking: ['sub-agent working', 'sub-agents working'],
     automationOff: ['automation off', 'automations off'],
+    resultIs: ['result is', 'results are'],
     providerAgent: (nome) => [`${nome} agent`, `${nome} agents`]
   },
 
@@ -78,7 +79,10 @@ const TESTI = {
     comingSoon: 'coming soon',
     failed: 'failed',
     failing: 'failing',
-    open: 'open'
+    open: 'open',
+    // A finished result that has not been opened. Not another way to say "waiting on you".
+    toRead: 'to read',
+    nToRead: (n) => `${n} to read`
   },
 
   // Header: silent while everything arrives; a line shows only when a source is down.
@@ -130,11 +134,14 @@ const TESTI = {
     noDetail: 'no detail',
     clearOffice: 'clear the Office filter ✕',
     showInOffice: 'show in Office ›',
-    moreInOffice: (n) => `and ${n} more in the Office`
+    moreInOffice: (n) => `and ${n} more in the Office`,
+    areToRead: (x) => `${x} to read`,
+    openResult: 'Open this result'
   },
   piede: {
     toDecide: (n) => `${n} to decide`,
     today: (n) => `${n} today`,
+    toRead: (n) => `${n} to read`,
     nothing: 'nothing to decide',
     goTo: (laCoda) => `Go to ${laCoda}`,
     working: (n) => `${n} working`

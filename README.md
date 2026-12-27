@@ -40,7 +40,7 @@ orca plugin install cryptosecco/orca-regia-plugin --json
 
 Orca answers with what the plugin would be granted and a command to approve it. Read that list (it is the one below), then run the command it prints. To try it from a folder while you change it: `orca plugin dev load <folder> --json`.
 
-Needs Orca 1.4.259 or newer. English only, for now.
+Needs Orca 1.4.259 or newer. This copy starts in Simplified Chinese (zh-CN) until you pick EN; a finished result that is still unread is marked 要读, separate from what is waiting on you.
 
 ## With a paired Orca server
 

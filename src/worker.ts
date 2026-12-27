@@ -347,7 +347,9 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
 
     // La barra di stato si tocca solo quando cambia; il pannello viene avvisato a ogni giro, così sa
     // sempre quanto sono freschi i dati.
-    const voce = voceBarra(nuovo)
+    // Nessuna scelta salvata: questa copia parte da zh-CN. «en» solo se l'interruttore è stato messo su EN.
+    const linguaBarra = scelta?.lingua === 'en' ? 'en' : 'zh-CN'
+    const voce = voceBarra(nuovo, undefined, linguaBarra)
     if (JSON.stringify(voce) !== barra) {
       try {
         await orca.host.call('statusBar.update', { id: VOCE, ...voce })
@@ -378,7 +380,7 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
       const prima = Array.isArray(salvate) ? (salvate as string[]) : null
       const { nuove, viste } = attesaNuove(prima, q, server)
       if (prima === null || viste.join('\n') !== prima.join('\n')) await orca.storage.set('avvisate', viste)
-      if (nuove.length && attivi) await orca.host.call('notifications.show', testoAvviso(nuove))
+      if (nuove.length && attivi) await orca.host.call('notifications.show', testoAvviso(nuove, undefined, linguaScelta?.lingua === 'en' ? 'en' : 'zh-CN'))
       chiaviAttese = chiavi
     } catch (e) {
       orca.log('avviso: ' + messaggio(e))
@@ -1090,6 +1092,29 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
    * il comando, un no, una scadenza, un bot di un server abbinato, dove «davanti» è la finestra del server) si apre anche la
    * casa del bot, come prima di questo comando, e se la chat non si è aperta lo si dice.
    */
+  /**
+   * `worktree set --read`: toglie il puntino `unread` del worktree. Si chiama solo dopo che l'apertura di un
+   * risultato «da leggere» è riuscita. Non manda messaggi e non risponde a item o permessi.
+   */
+  async function segnaWorktreeLetto(b: Bersaglio): Promise<void> {
+    const server = typeof b.server === 'string' && NOME_SERVER.test(b.server) ? b.server : ''
+    const percorso = typeof b.percorso === 'string' && b.percorso.length < 1024 ? (server ? b.percorso : espandi(b.percorso, dip.casa)) : ''
+    if (!percorso) return
+    let grezze: any[] = (memoria.grezza?.schede ?? []).filter((w: any) => (w?._server ?? '') === server)
+    if (!schedeApribili(grezze).length && server) {
+      const righe = await leggiSchedeDi(dip, (await leggiImpostazioni()).orca, memoria, server)
+      if (righe) grezze = righe
+    }
+    const scheda = schedaPer(schedeApribili(grezze), percorso, dip.casa)
+    if (!scheda) return
+    try {
+      const exe = eseguibileBuono(dip, (await leggiImpostazioni()).orca, memoria)
+      await dip.lancia(exe, ['worktree', 'set', '--worktree', scheda.id, '--read', '--json', ...(server ? ['--environment', server] : [])])
+    } catch (e) {
+      orca.log('segna letto: ' + messaggio(e))
+    }
+  }
+
   async function apri(b: Bersaglio): Promise<{ aperto: boolean; come?: 'terminale' | 'scheda' | 'chat'; motivo?: string }> {
     const chat = typeof b?.chat === 'string' && ID_CHAT.test(b.chat) ? b.chat : ''
     const server = typeof b?.server === 'string' && NOME_SERVER.test(b.server) ? b.server : ''
@@ -1202,7 +1227,14 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     visto()
     return tutto()
   })
-  orca.panels.handle('regia.apri', (bersaglio) => apri(bersaglio))
+  orca.panels.handle('regia.apri', async (bersaglio) => {
+    const esito = await apri(bersaglio)
+    // Il focus del terminale (il clic di sempre) fa sparire `activity.unread` quando Orca mostra il riquadro.
+    // `workspace.open` da un plugin non è un lettore persona, quindi il puntino del worktree (`unread`) resta:
+    // solo aprendo questo risultato si chiama `worktree set --read`, che è il comando già di Orca. Non si risponde, non si scrive al bot.
+    if (esito.aperto && bersaglio?.leggi === true) await segnaWorktreeLetto(bersaglio)
+    return esito
+  })
   // Un'opzione premuta nella coda: la scelta va al bot dell'impostazione, se c'è. Solo da un clic nel pannello, mai da un giro.
   orca.panels.handle('regia.scelta', (chiesta) => scegli(chiesta))
   // Il menu «Send choices to» della Queue: quale bot riceve le scelte. Non manda niente.

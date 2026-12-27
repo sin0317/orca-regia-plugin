@@ -1,8 +1,8 @@
 // La lingua del pannello: l'interruttore «EN / 中文» nella barra in alto, e dove resta la scelta. Le parole stanno in
 // testi.js (inglese, la lingua di base) e testi.zh.js (cinese semplificato); qui si decide quale delle due mostrare.
 //
-// Da dove si parte: dall'ultima scelta, se qualcuno ha scelto; se no dalla lingua del sistema, cinese se è cinese e
-// inglese in ogni altro caso (`linguaDiSistema`).
+// Da dove si parte: dall'ultima scelta, se qualcuno ha scelto; se no da zh-CN. Il navigatore del pannello di Orca
+// non è sempre cinese, e questa copia è per chi la usa: `linguaDiSistema` resta, ma non decide più la partenza.
 //
 // Dove resta la scelta: la tiene il worker (`regia.lingua`), nello storage del plugin, come `{ lingua, quando }`.
 // Così vale dopo un riavvio, e per ogni pannello aperto: il worker la rimette in ogni quadro (`q.linguaScelta`), e un
@@ -80,7 +80,7 @@ export function avviaLingua(api, { radice = globalThis.document?.documentElement
   }
   const salvata = copia.leggi()
   if (salvata) quando = salvata.quando
-  metti(salvata ? salvata.lingua : linguaValida(sistema) ? sistema : LINGUE[0])
+  metti(salvata ? salvata.lingua : 'zh-CN')
 
   /**
    * Una scelta arrivata dal worker (in un quadro, o in una sua risposta): si segue solo se è più recente di quella

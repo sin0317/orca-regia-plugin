@@ -43,7 +43,8 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 [hidden] { display: none !important; }
 
 /* Il colore di un elemento è --c, come nella prova 2; qui lo danno le classi di stato. */
-.c-lavoro { --c: var(--blu); } .c-aspetta { --c: var(--ambra); } .c-finito { --c: var(--verde); }
+.c-lavoro { --c: var(--blu); } .c-aspetta { --c: var(--ambra); } .c-finito { --c: var(--verde); } .c-leggi { --c: #7c6bbf; }
+html.light .c-leggi { --c: #5b3cc4; }
 .c-errore { --c: var(--rosso); } .c-fermo, .c-previsto { --c: var(--menta2); } .c-menta { --c: var(--menta); }
 .c-filo { --c: var(--riga); } .c-quieto { --c: var(--menta2); }
 
@@ -1147,5 +1148,14 @@ button.fin:hover { background: var(--pan2); }
 .carta.anche-lavoro, .carta.viva.anche-lavoro { box-shadow: 4px 0 0 0 var(--blu) inset, 0 0 0 1px var(--c) inset, 0 0 20px -5px var(--c); }
 .nodo rect.anche-l, .nodo.acceso rect.anche-l { fill: var(--blu); stroke: none; filter: none; pointer-events: none; }
 .nodo .ruolo.anche, .nodo.acceso .ruolo.anche { fill: var(--blu); font-weight: 600; }
+.nodo .ruolo.anche.c-leggi, .nodo.acceso .ruolo.anche.c-leggi { fill: #7c6bbf; }
+html.light .nodo .ruolo.anche.c-leggi, html.light .nodo.acceso .ruolo.anche.c-leggi { fill: #5b3cc4; }
+.stato.leggi { color: #7c6bbf; }
+html.light .stato.leggi { color: #5b3cc4; }
+.avatar .busta rect { fill: var(--sup); stroke: #7c6bbf; }
+.avatar .busta text { fill: #7c6bbf; font-size: 8px; }
+html.light .avatar .busta rect { stroke: #5b3cc4; }
+html.light .avatar .busta text { fill: #5b3cc4; }
+ul.da-leggere { margin: 4px 0; }
 .avatar.anche-lavoro .schermo { fill: var(--blu); filter: drop-shadow(0 0 3px var(--blu)); }
 .pip-l.anche-l { box-shadow: -3px 0 0 var(--blu); margin-left: 3px; }

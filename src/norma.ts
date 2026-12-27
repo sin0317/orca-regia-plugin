@@ -639,8 +639,34 @@ function conLaCli(a: { modello?: string; sforzo?: string }, g: { modello?: strin
 
 // ---------- CLI: schede, automazioni, bot, messaggi ----------
 
+/**
+ * Un agente ha finito (`state` done) e il risultato è fuori e non letto: `activity.status` è done (o
+ * `clearable`, che Orca mette solo a chi ha finito) e `activity.unread`. Chi aspetta, chiede un permesso o
+ * sta lavorando non entra, nemmeno se il worktree ha `unread`. Senza `activity` non si inventa un risultato.
+ */
+export function risultatoDaLeggere(g: Grezzo): boolean {
+  if (String(g?.state ?? '') !== 'done') return false
+  const act = g?.activity
+  if (!act || typeof act !== 'object' || Array.isArray(act)) return false
+  if ((act as Grezzo).listed === false || (act as Grezzo).unread !== true) return false
+  const status = typeof (act as Grezzo).status === 'string' ? String((act as Grezzo).status) : ''
+  if (status === 'working' || status === 'monitoring' || status === 'waiting' || status === 'blocked' || status === 'permission') return false
+  return status === 'done' || (act as Grezzo).clearable === true
+}
+
+/** Una scheda senza bot proprio (una sotto-sessione) prende il bot del worktree padre, se Orca lo dice. */
+function botDelPadre(w: Grezzo, perId: Map<string, Grezzo>): string | null {
+  const id = String(w?.parentWorktreeId ?? '')
+  if (!id || id === String(w?.worktreeId ?? '')) return null
+  const padre = perId.get(id)
+  const bot = padre && padre !== w ? padre.bot : null
+  return typeof bot === 'string' && bot ? bot : null
+}
+
 export function normaSchede(worktrees: Grezzo[], casa = '', modelli?: ModelliWorker): Scheda[] {
-  return (worktrees ?? []).map((w) => {
+  const lista = worktrees ?? []
+  const perId = new Map(lista.map((w) => [String(w?.worktreeId ?? ''), w]))
+  return lista.map((w) => {
     const pr = w.linkedPR
     return {
       progetto: String(w.repo ?? ''),
@@ -652,7 +678,7 @@ export function normaSchede(worktrees: Grezzo[], casa = '', modelli?: ModelliWor
       tipo: w.workspaceKind === 'git' ? 'worktree' : 'cartella',
       ramo: String(w.branch ?? '').replace('refs/heads/', ''),
       stato: String(w.status ?? ''),
-      bot: typeof w.bot === 'string' ? w.bot : null,
+      bot: typeof w.bot === 'string' && w.bot ? w.bot : botDelPadre(w, perId),
       terminali: Number(w.liveTerminalCount ?? 0),
       ultimaAttivita: ms(w.lastActivityAt),
       pr: pr
@@ -674,6 +700,8 @@ export function normaSchede(worktrees: Grezzo[], casa = '', modelli?: ModelliWor
           da: ms(g.stateStartedAt),
           worker: Boolean(g.taskTitle),
           terminale: typeof g.address === 'string' ? g.address : null,
+          // Fatto, e il risultato non è ancora stato aperto: non è «aspetta te».
+          ...(risultatoDaLeggere(g) ? { daLeggere: true as const } : {}),
           ...suCosaGira(m)
         }
       })
@@ -970,6 +998,22 @@ export function figliDi(bot: Bot, progetti: Progetto[], operai: Operaio[] = []):
   return { figli, subConclusi: conclusi }
 }
 
+/**
+ * I risultati fatti e non aperti di questo bot, anche di una sotto-sessione nel suo worktree. Non sono attese:
+ * non finiscono nel conto di «aspetta te». `leggi` sul bersaglio: aprirli segna letto quel worktree, nient'altro.
+ */
+function daLeggereDi(bot: Bot, schede: Scheda[]): { daLeggere?: { nome: string; apri: Bersaglio }[] } {
+  const nome = bot.nome.toLowerCase()
+  const voci = schede.flatMap((s) => {
+    if ((s.bot ?? '').toLowerCase() !== nome) return []
+    return s.agenti.filter((g) => g.daLeggere).map((g) => ({
+      nome: g.titolo || g.scheda || s.nome,
+      apri: { percorso: s.percorso || null, terminale: g.terminale, leggi: true as const, ...(s.server ? { server: s.server } : {}) }
+    }))
+  })
+  return voci.length ? { daLeggere: voci } : {}
+}
+
 // ---------- il file di stato facoltativo (il «Motore») ----------
 
 export type ParteMotore = {
@@ -1165,6 +1209,7 @@ export function ufficioDaSchede(schede: Scheda[]): Progetto[] {
         tocca: [],
         subAttivi: 0,
         subConclusi: null,
+        ...(g.daLeggere ? { daLeggere: true as const } : {}),
         ...(s.server ? { server: s.server } : {})
       })
     }
@@ -1337,7 +1382,8 @@ export function ufficioDaApi(workspaces: Grezzo[], casa = ''): Progetto[] {
         domanda: '',
         tocca: [],
         subAttivi: 0,
-        subConclusi: null
+        subConclusi: null,
+        ...(st === 'done' && w.status?.unread === true ? { daLeggere: true as const } : {})
       })
     }
   }
@@ -1774,7 +1820,7 @@ export function componi(x: Ingressi): Quadro {
     }))
   }
   // Gli agenti che ogni bot ha avviato: worker, agenti nei suoi spazi di lavoro, sub-agenti delle sue sessioni.
-  bot = bot.map((b) => ({ ...b, ...figliDi(b, progetti, cli?.operai ?? []) }))
+  bot = bot.map((b) => ({ ...b, ...figliDi(b, progetti, cli?.operai ?? []), ...daLeggereDi(b, cli?.schede ?? []) }))
   const automazioni = cli?.automazioni ?? (x.api.automazioni ? normaAutomazioni(x.api.automazioni) : [])
 
   const attese: Attesa[] = []
@@ -1849,7 +1895,11 @@ export function componi(x: Ingressi): Quadro {
       lavoro: agenti.filter((a) => a.stato === 'al lavoro').length,
       aspettano: agenti.filter((a) => a.stato === 'aspetta te').length,
       errori: agenti.filter((a) => a.stato === 'errore').length,
-      incroci: motoreVivo ? (motore?.incroci.length ?? 0) : 0
+      incroci: motoreVivo ? (motore?.incroci.length ?? 0) : 0,
+      ...((() => {
+        const n = bot.reduce((s, b) => s + (b.daLeggere?.length ?? 0), 0)
+        return n ? { daLeggere: n } : {}
+      })())
     },
     attese,
     coda,
@@ -1873,24 +1923,34 @@ const TESTI_FERMA = EDIZIONE.testi ?? { ferma: 'State file stopped', fermaBreve:
  * La voce nella barra di stato conta, nella coda e solo lì, le cose di «Decidi adesso» (al massimo
  * cinque) e quelle di oggi: «Regia · 3 to decide · 1 today». Una parte a zero non si scrive.
  */
-export function voceBarra(q: Quadro, nome = NOME): VoceBarra {
-  const v = voceDi(q, nome)
+export function voceBarra(q: Quadro, nome = NOME, lingua: 'en' | 'zh-CN' = 'en'): VoceBarra {
+  const v = voceDi(q, nome, lingua)
   // Non risponde più niente.
-  return EDIZIONE.testi && !q.fonti.cli.ok && !q.fonti.motore.ok ? { ...v, tooltip: EDIZIONE.testi.nessuna } : v
+  return EDIZIONE.testi && !q.fonti.cli.ok && !q.fonti.motore.ok && lingua !== 'zh-CN' ? { ...v, tooltip: EDIZIONE.testi.nessuna } : v
 }
 type VoceBarra = { text: string; tone: 'warning' | 'neutral' | 'danger'; tooltip: string }
-function voceDi(q: Quadro, nome: string): VoceBarra {
+function voceDi(q: Quadro, nome: string, lingua: 'en' | 'zh-CN' = 'en'): VoceBarra {
+  const zh = lingua === 'zh-CN'
   const n = q.coda.decidi.length, oggi = q.coda.oggi
-  const testo = [nome, n ? `${n} to decide` : '', oggi ? `${oggi} today` : ''].filter(Boolean).join(' · ')
+  const nLeggi = q.conteggi.daLeggere ?? 0
+  const pezzoLeggi = nLeggi ? (zh ? `${nLeggi} 要读` : `${nLeggi} to read`) : ''
+  const unisci = (parti: string[]): string => {
+    const base = parti.filter(Boolean)
+    const con = pezzoLeggi ? [...base, pezzoLeggi] : base
+    const testo = con.join(' · ')
+    return testo.length <= 64 ? testo : base.join(' · ')
+  }
+  const testo = unisci([nome, n ? (zh ? `${n} 等你决定` : `${n} to decide`) : '', oggi ? (zh ? `${oggi} 今天` : `${oggi} today`) : ''])
   // Di chi è la coda, quando è di un bot solo.
   const di = q.coda.diTutti ? '' : corto(q.coda.bot, 24)
   // Senza la CLI, senza un file di stato (non chiesto: uno chiesto e fermo resta un guasto, in rosso) ma con l'API dei
   // plugin (le schede, dalla finestra di Orca): manca solo una parte dei dati, e non si dice «stalled».
   if (!q.fonti.cli.ok && q.fonti.motore.spento && q.fonti.ufficioDa === 'api') {
-    return { text: n || oggi ? testo : nome, tone: 'warning', tooltip: 'The Orca CLI is not answering: the queue may be stale. Agent states come from the Orca window.' }
+    return { text: n || oggi || nLeggi ? testo : nome, tone: 'warning', tooltip: zh ? 'Orca 的命令行没有回应：队列可能不是最新的。智能体状态来自 Orca 窗口。' : 'The Orca CLI is not answering: the queue may be stale. Agent states come from the Orca window.' }
   }
   if (!q.fonti.cli.ok && !q.fonti.motore.ok) {
-    return { text: n || oggi ? testo : `${nome} · data stalled`, tone: 'danger', tooltip: q.fonti.motore.spento ? 'The Orca CLI is not answering: the data may be stale.' : 'Neither the Orca CLI nor the state file is answering: the data may be stale.' }
+    const fermo = zh ? '数据停了' : 'data stalled'
+    return { text: n || oggi || nLeggi ? testo : `${nome} · ${fermo}`, tone: 'danger', tooltip: q.fonti.motore.spento ? (zh ? 'Orca 的命令行没有回应：数据可能不是最新的。' : 'The Orca CLI is not answering: the data may be stale.') : zh ? '命令行和状态文件都没有回应：数据可能不是最新的。' : 'Neither the Orca CLI nor the state file is answering: the data may be stale.' }
   }
   // Il file di stato è stato chiesto e non viene più aggiornato: la voce lo dice per prima cosa e diventa
   // rossa, qualunque cosa ci sia in coda. L'ora è quella dell'ultimo stato (non «da N minuti»), così la voce
@@ -1898,27 +1958,32 @@ function voceDi(q: Quadro, nome: string): VoceBarra {
   if (!q.fonti.motore.ok && !q.fonti.motore.spento) {
     const da = q.fonti.motore.aggiornato ? ` since ${oraDi(q.fonti.motore.aggiornato)}` : ''
     const avviso = `${TESTI_FERMA.ferma}${da}: ${TESTI_FERMA.nonAggiornati}.\n${TESTI_FERMA.riavvia}`
-    const resto = voceBarra({ ...q, fonti: { ...q.fonti, motore: { ...q.fonti.motore, ok: true } } }, nome)
+    const resto = voceBarra({ ...q, fonti: { ...q.fonti, motore: { ...q.fonti.motore, ok: true } } }, nome, lingua)
     const coda = n || oggi ? resto.tooltip.split('\n') : []
     while (coda.length && [avviso, ...coda].join('\n').length > MASSIMO_RIQUADRO) coda.pop()
-    return { text: [nome, TESTI_FERMA.fermaBreve, n ? `${n} to decide` : '', oggi ? `${oggi} today` : ''].filter(Boolean).join(' · '), tone: 'danger', tooltip: [avviso, ...coda].join('\n').slice(0, MASSIMO_RIQUADRO) }
+    const breve = zh ? '状态文件停了' : TESTI_FERMA.fermaBreve
+    const avvisoZh = `状态文件自${da.replace(' since ', ' ')}起停了：子智能体、上下文和重叠没有更新。\n重新启动写这个文件的程序。`
+    return { text: unisci([nome, breve, n ? (zh ? `${n} 等你决定` : `${n} to decide`) : '', oggi ? (zh ? `${oggi} 今天` : `${oggi} today`) : '']), tone: 'danger', tooltip: [zh ? avvisoZh : avviso, ...coda].join('\n').slice(0, MASSIMO_RIQUADRO) }
   }
   if (n || oggi) {
     // Orca accetta un riquadro di 256 caratteri al massimo (oltre, rifiuta tutta la voce): righe corte,
     // e se ancora non ci sta si tolgono le ultime decisioni, che restano contate nella riga in fondo.
     const prime = q.coda.decidi.map((uid) => q.coda.voci.find((v) => v.uid === uid)).filter((v): v is VoceCoda => Boolean(v))
     const riga = (v: VoceCoda): string => `${SEGNO_PRIORITA[v.priorita]} ${corto(`${v.progetto ? v.progetto + ' · ' : ''}${v.testo}`, 32)}`
-    const testa = [n ? 'Decide now' : 'Nothing to decide', di].filter(Boolean).join(' · ')
+    const testa = [n ? (zh ? '现在决定' : 'Decide now') : zh ? '没有要决定的' : 'Nothing to decide', di].filter(Boolean).join(' · ')
     const componi = (mostrate: number): string => {
       const altre = q.coda.aspettano - mostrate
-      const coda = [altre > 0 ? `+${altre} more in lanes` : '', oggi ? `${oggi} due today or overdue` : ''].filter(Boolean).join(' · ')
+      const coda = [altre > 0 ? (zh ? `泳道里还有 ${altre} 项` : `+${altre} more in lanes`) : '', oggi ? (zh ? `${oggi} 项今天到期或已过期` : `${oggi} due today or overdue`) : ''].filter(Boolean).join(' · ')
       return [testa, ...prime.slice(0, mostrate).map(riga), coda].filter(Boolean).join('\n')
     }
     let mostrate = prime.length
     while (mostrate > 0 && componi(mostrate).length > MASSIMO_RIQUADRO) mostrate--
     return { text: testo, tone: 'warning', tooltip: componi(mostrate).slice(0, MASSIMO_RIQUADRO) }
   }
-  return { text: nome, tone: 'neutral', tooltip: `Nothing to decide in ${di ? `${di}'s queue` : 'the queue'}. ${q.conteggi.lavoro} of ${q.conteggi.agenti} agents working.` }
+  const riposo = zh
+    ? `${di ? `${di} 的队列` : '队列'}里没有要决定的。${q.conteggi.agenti} 个智能体里 ${q.conteggi.lavoro} 个在工作。${nLeggi ? `${nLeggi} 要读，不算进等你决定。` : ''}`
+    : `Nothing to decide in ${di ? `${di}'s queue` : 'the queue'}. ${q.conteggi.lavoro} of ${q.conteggi.agenti} agents working.${nLeggi ? ` ${nLeggi} to read, not counted as waiting on you.` : ''}`
+  return { text: nLeggi ? testo : nome, tone: 'neutral', tooltip: riposo.slice(0, MASSIMO_RIQUADRO) }
 }
 const SEGNO_PRIORITA = ['🔴', '🟠', '🟡', '⚪']
 /** Quanto può essere lungo il riquadro della voce di stato: il limite è di Orca. */
@@ -1951,8 +2016,10 @@ export function attesaNuove(prima: readonly string[] | null, q: Quadro, server: 
   return { nuove: q.attese.filter((a) => !gia.has(a.chiave)), viste: [...ora, ...tenute] }
 }
 
-export function testoAvviso(nuove: Attesa[], nome = NOME): { title: string; body: string } {
-  const title = nuove.length === 1 ? `${nome}: something new is waiting on you` : `${nome}: ${nuove.length} new things are waiting on you`
+export function testoAvviso(nuove: Attesa[], nome = NOME, lingua: 'en' | 'zh-CN' = 'en'): { title: string; body: string } {
+  const title = lingua === 'zh-CN'
+    ? nuove.length === 1 ? `${nome}：有一件新的事等你决定` : `${nome}：有 ${nuove.length} 件新的事等你决定`
+    : nuove.length === 1 ? `${nome}: something new is waiting on you` : `${nome}: ${nuove.length} new things are waiting on you`
   const body = nuove
     .slice(0, 3)
     .map((a) => `${a.chi}: ${corto(a.domanda?.chiede || a.titolo, 90)}`)
