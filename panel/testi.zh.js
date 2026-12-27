@@ -77,6 +77,7 @@ export const ZH = {
     idle: '空闲',
     planned: '已计划',
     inProgress: '进行中',
+    stillOpen: '仍开着',
     closed: '已关闭',
     blocked: '受阻',
     snoozed: '已推迟',

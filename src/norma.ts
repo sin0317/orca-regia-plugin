@@ -1620,6 +1620,15 @@ function lavoraSu(item: Bot['item'][number]): Pick<VoceCoda, 'lavora'> {
   return c ? { lavora: { agente: c.agente ?? '', modello: c.modello ?? '', ...(c.sforzo ? { sforzo: c.sforzo } : {}) } } : {}
 }
 
+/** Un item è davvero in corso solo se un suo worker sta ancora correndo, non perché la scheda è rimasta aperta. */
+function itemAcceso(b: Bot, i: Bot['item'][number]): boolean {
+  const vivi = (b.figli ?? []).filter((f) => f.tipo === 'worker' && (f.stato === 'lavoro' || f.stato === 'aspetta' || f.stato === 'errore'))
+  const nomi = new Set(vivi.map((f) => f.nome.trim().toLowerCase()))
+  if (!nomi.size) return false
+  const detti = [i.titolo, ...i.consegne.map((c) => c.titolo)].map((t) => t.trim().toLowerCase()).filter(Boolean)
+  return detti.some((t) => nomi.has(t))
+}
+
 function chiLavora(item: Bot['item'][number], progetti: Progetto[], progetto: string): string {
   const inCorso = item.consegne.filter((c) => c.stato === 'working')
   if (inCorso.length) return `worker «${inCorso[0].titolo}»${inCorso.length > 1 ? ` and ${inCorso.length - 1} more` : ''}`
@@ -1658,14 +1667,15 @@ export function componiCoda(bot: Bot[], progetti: Progetto[], o: Opzioni = opzio
         uid: diTutti ? `${b.id}:${i.uid}` : i.uid,
         numero: i.numero,
         titolo: i.titolo,
-        stato: i.stato,
+        // Un item «in corso» senza nessuno che ci sta lavorando adesso non è né in corso né «non finito».
+        stato: i.stato === 'in_progress' && !itemAcceso(b, i) ? 'open' : i.stato,
         domanda: i.domanda,
         ...(i.creaBot ? { creaBot: i.creaBot } : {}),
         ...(i.chatTitolo ? { chatTitolo: i.chatTitolo } : {}),
         ...(i.chat ? { chat: i.chat } : {}),
         da: i.ultimaAttivita,
         chi: chiLavora(i, progetti, t.progetto),
-        ...lavoraSu(i),
+        ...(i.stato === 'in_progress' && itemAcceso(b, i) ? lavoraSu(i) : {}),
         priorita: (oggi ? 0 : t.priorita) as TitoloLetto['priorita'],
         conPallino: t.conPallino,
         // La corsia: il progetto letto dal titolo, oppure il bot quando la coda è di tutti.
@@ -1684,7 +1694,8 @@ export function componiCoda(bot: Bot[], progetti: Progetto[], o: Opzioni = opzio
   const gia = new Set(voci.map((v) => v.uid))
   for (const b of di) {
     for (const f of b.figli ?? []) {
-      if (f.tipo !== 'agente' || (f.stato !== 'lavoro' && f.stato !== 'aspetta' && f.stato !== 'errore')) continue
+      if (f.tipo === 'sub' || (f.stato !== 'lavoro' && f.stato !== 'aspetta' && f.stato !== 'errore')) continue
+      if (f.tipo === 'worker' && b.item.some((i) => [i.titolo, ...i.consegne.map((c) => c.titolo)].some((t) => t.trim().toLowerCase() === f.nome.trim().toLowerCase()) && voci.some((v) => v.bot === b.nome && v.stato === 'in_progress' && v.titolo === i.titolo))) continue
       // Un item già in coda è quel lavoro: non si aggiunge anche la chat con lo stesso nome. La chat di casa non si chiama come il bot.
       if (f.nome !== '·main' && voci.some((v) => v.titolo.trim().toLowerCase() === f.nome.trim().toLowerCase() || v.testo.trim().toLowerCase() === f.nome.trim().toLowerCase())) continue
       const uid = diTutti ? `${b.id}:${f.chiave}` : f.chiave
@@ -1980,6 +1991,17 @@ export function componi(x: Ingressi): Quadro {
   const veri = new Set(bot.flatMap((b) => [liscio(b.nome), liscio(b.casa ?? '')]).filter(Boolean))
   // L'Office e i suoi conteggi: un avatar per bot. Attese, coda, figli e zone sono già fatti su tutte le sessioni.
   let ufficio = unAvatarPerBot(progetti, bot, x.adesso, motoreVivo ? motore!.aggiornato : null)
+  // La chat principale è un giro del bot, non un worker: l'avatar dell'Office la conta una volta, se non è già al lavoro.
+  for (const b of bot) {
+    const principale = !b.inPausa && (b.sessione?.stato === 'al lavoro' || (b.figli ?? []).some((f) => f.chiave.startsWith('home:') && (f.stato === 'lavoro' || f.stato === 'aspetta')))
+    if (!principale) continue
+    const via = b.server?.via ?? ''
+    for (const p of ufficio) for (const a of p.agenti) {
+      if (!a.bot || a.nome.toLowerCase() !== b.nome.toLowerCase() || (a.server ?? '') !== via) continue
+      if (a.stato === 'al lavoro' || a.stato === 'aspetta te' || a.stato === 'errore') continue
+      a.stato = 'al lavoro'
+    }
+  }
   const completo = EDIZIONE.completa?.(x, bot, ufficio)
   if (completo) ({ bot, progetti: ufficio } = completo)
   const agenti = ufficio.flatMap((p) => p.agenti)

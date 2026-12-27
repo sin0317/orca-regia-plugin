@@ -70,6 +70,7 @@ const TESTI = {
     idle: 'idle',
     planned: 'planned',
     inProgress: 'in progress',
+    stillOpen: 'still open',
     closed: 'closed',
     blocked: 'blocked',
     snoozed: 'snoozed',
