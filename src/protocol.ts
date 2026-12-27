@@ -118,6 +118,8 @@ export type Bot = {
   foto: string | null
   /** Un'emoji scelta come avatar. */
   emoji: string | null
+  /** Il colore di fondo dell'avatar scelto in Orca (`avatarColor` del bot.json, `#rrggbb`). Assente: quello di sempre. */
+  colore?: string | null
   /**
    * L'immagine caricata in Orca (`upload:…`: l'`avatar.png` nella casa del bot). Qui c'è solo
    * l'impronta (cambia quando cambia l'id in bot.json o il file); l'immagine si chiede con `regia.foto`.

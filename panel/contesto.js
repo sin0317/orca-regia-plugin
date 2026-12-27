@@ -115,10 +115,10 @@ export function schede(q) {
 const QUADRATO = '<i class="vuoto" aria-hidden="true"></i>'
 /** L'elenco sotto «context ≥80%» e «60-80%»: foto quadrata (o quadrato vuoto), nome, percentuale e stato. Ogni riga porta alla vista Context. */
 export function elenco(q, v, quanti) {
-  const fotoBot = new Map(q.bot.map((b) => [b.nome.toLowerCase(), { ico: chiaveIcona(b), foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null }]))
+  const fotoBot = new Map(q.bot.map((b) => [b.nome.toLowerCase(), { ico: chiaveIcona(b), foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null, colore: b.colore ?? null }]))
   const riga = (a) => {
     const f = a.bot ? fotoBot.get(a.nome.toLowerCase()) : null
-    const faccia = a.bot ? ritratto({ nome: a.nome, bot: true, ico: f ? f.ico : a.nome, foto: f ? f.foto : null, sua: f ? f.sua : null, emoji: f ? f.emoji : null }) : QUADRATO
+    const faccia = a.bot ? ritratto({ nome: a.nome, bot: true, ico: f ? f.ico : a.nome, foto: f ? f.foto : null, sua: f ? f.sua : null, emoji: f ? f.emoji : null, colore: f ? f.colore : null }) : QUADRATO
     return `<li><button type="button" class="chi-r ctx-r k-${a.ctx.tono}" data-vista="contesto" data-k="ctx:${e(a.chiave)}" title="${e(T.contesto.seeIn(dettoCtx(a)))}">${faccia}<span class="chi-nome taglia">${e(a.nome)}</span><span class="chi-dove"><b class="num">${a.ctx.numero}%</b>${a.di ? ` · ${e(T.contesto.otherChat(a.di))}` : ''} · ${e(dici(a.stato))}${a.ctx.vecchio ? ` · ${T.fermo.notUpdated}` : ''}</span></button></li>`
   }
   const resto = v.lista.length - quanti
@@ -154,10 +154,10 @@ export function righeContesto(q, ora) {
 }
 export function contesto(q, ora) {
   const { con, senza } = righeContesto(q, ora)
-  const fotoBot = new Map(q.bot.map((b) => [b.nome.toLowerCase(), { ico: chiaveIcona(b), foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null, diBot: b }]))
+  const fotoBot = new Map(q.bot.map((b) => [b.nome.toLowerCase(), { ico: chiaveIcona(b), foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null, colore: b.colore ?? null, diBot: b }]))
   const faccia = (a) => {
     const f = a.bot ? fotoBot.get(a.nome.toLowerCase()) : null
-    return a.bot ? ritratto({ nome: a.nome, bot: true, ico: f ? f.ico : a.nome, foto: f ? f.foto : null, sua: f ? f.sua : null, emoji: f ? f.emoji : null }) : QUADRATO
+    return a.bot ? ritratto({ nome: a.nome, bot: true, ico: f ? f.ico : a.nome, foto: f ? f.foto : null, sua: f ? f.sua : null, emoji: f ? f.emoji : null, colore: f ? f.colore : null }) : QUADRATO
   }
   const bersaglioDi = (a) => versoAgente(a, a.bot ? fotoBot.get(a.nome.toLowerCase())?.diBot : null)
   const dove = (a) => (a.di ? T.contesto.otherChat(a.di) : a.bot ? T.bot.tag : a.progetto || T.ufficio.agent)

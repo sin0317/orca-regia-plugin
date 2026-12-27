@@ -25,7 +25,7 @@ import { lstat, open, readdir, readFile, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 import { botDeiServer, botFissati, CHIAVE_BOT_FISSATI, INIZIO_CHIAVI, soloBotDeiServer, vociDelRegistro, vociDellaTabella, vociDiChiave, type BotDiServer, type Voce } from './deposito'
-import { avatarDi, botUnici, ID_CHAT, leggiAgente, leggiSforzo, NOME_SERVER, OGGETTO_REGOLA, oggettoScelta, serverDi, serverLetto, serverNoti, type CliGrezza, type FotoBot, type FotoSua, type ServerNoto, type SforzoWorker, type StatoLetto } from './norma'
+import { avatarDi, botUnici, coloreAvatar, ID_CHAT, leggiAgente, leggiSforzo, NOME_SERVER, OGGETTO_REGOLA, oggettoScelta, serverDi, serverLetto, serverNoti, type CliGrezza, type FotoBot, type FotoSua, type ServerNoto, type SforzoWorker, type StatoLetto } from './norma'
 import type { SceltaInviata } from './protocol'
 
 /** Gli unici comandi che il plugin lancia. `{bot}` è l'id di un bot preso da `bot list`: il nome può cambiare e portare un'emoji, l'id no. */
@@ -1147,10 +1147,11 @@ export async function leggiFoto(dip: Dipendenze, cartella = CASE_BOT, prima: Fot
     }
     if (!bot || typeof bot !== 'object') continue
     const avatar = typeof bot.avatar === 'string' ? bot.avatar.trim().slice(0, 80) : ''
+    const colore = coloreAvatar(bot.avatarColor)
     const scelta = avatarDi(avatar)
     const sua =
       radiceVera && scelta?.tipo === 'caricata' ? await leggiPfp(dip, radiceVera, casa, scelta.chiave, gia.get(casa) ?? null) : scelta?.tipo === 'mascotte' && !EDIZIONE.mascotteNelPannello ? await leggiMascotta(dip, scelta.id, gia.get(casa) ?? null, mascotte) : null
-    foto.push({ id: String(bot.id ?? ''), nome: String(bot.name ?? casa), casa, avatar, sua })
+    foto.push({ id: String(bot.id ?? ''), nome: String(bot.name ?? casa), casa, avatar, sua, ...(colore ? { colore } : {}) })
   }
   return foto
 }
@@ -1357,7 +1358,8 @@ export async function leggiFotoDeiServer(dip: Dipendenze, ids: string[], prima: 
     // stesso caricamento (un bot spostato su un server porta con sé la sua casa, e l'id del caricamento con lei).
     const sua =
       scelta?.tipo === 'mascotte' && !EDIZIONE.mascotteNelPannello ? await leggiMascotta(dip, scelta.id, gia.get(id) ?? null, mascotte) : scelta?.tipo === 'caricata' ? (caricate.get(scelta.chiave) ?? null) : null
-    foto.push({ id, nome: b.nome, casa: '', avatar: b.avatar, sua, remoto: true })
+    const colore = coloreAvatar(b.colore)
+    foto.push({ id, nome: b.nome, casa: '', avatar: b.avatar, sua, ...(colore ? { colore } : {}), remoto: true })
   }
   return foto
 }

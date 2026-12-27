@@ -420,9 +420,11 @@ export function tabellone(q, vista = {}) {
   const inOffice = vista.vista === 'ufficio'
   const voci = [
     { chiave: 'lavoro', lista: g.lavoro, n: g.lavoroN, classe: 'c-lavoro primo', stato: 'al lavoro', fornitore: '', dice: T.tabellone.ofWorking(g.lavoroN, plurale(g.tutti.length, ...T.n.agent)), dentro: `<span>${T.tabellone.working}</span>` },
-    // Il numero dei risultati da leggere sta sempre accanto a «lavorano», anche a zero; acceso apre l'elenco.
-    { chiave: 'leggi', lista: g.letture, classe: 'c-leggi', stato: 'da-leggere', fornitore: '', dice: T.tabellone.areToRead(plurale(g.letture.length, ...T.n.resultIs)), dentro: `<span>${T.tabellone.unread}</span>`, leggi: true },
-    ...g.fornitori.filter((f) => f.lavoro.length).map((f) => ({ chiave: f.id, lista: f.lavoro, classe: 'c-lavoro forn', stato: 'al lavoro', fornitore: f.id, dice: T.tabellone.ofWorking(f.lavoro.length, plurale(f.agenti, ...T.n.providerAgent(f.cli))), prima: marchio(f.id, { vivo: true, loghi, dice: f.cli }) })),
+    // Il numero dei risultati da leggere sta sempre accanto a «lavorano», alla stessa misura (`primo`), anche a
+    // zero; acceso apre l'elenco.
+    { chiave: 'leggi', lista: g.letture, classe: 'c-leggi primo', stato: 'da-leggere', fornitore: '', dice: T.tabellone.areToRead(plurale(g.letture.length, ...T.n.resultIs)), dentro: `<span>${T.tabellone.unread}</span>`, leggi: true },
+    // I fornitori con qualcuno al lavoro. «altri» (chi non si riconosce) non si mostra: un «altri N» non dice niente.
+    ...g.fornitori.filter((f) => f.lavoro.length && f.id !== 'altri').map((f) => ({ chiave: f.id, lista: f.lavoro, classe: 'c-lavoro forn', stato: 'al lavoro', fornitore: f.id, dice: T.tabellone.ofWorking(f.lavoro.length, plurale(f.agenti, ...T.n.providerAgent(f.cli))), prima: marchio(f.id, { vivo: true, loghi, dice: f.cli }) })),
     { chiave: 'aspettano', lista: g.aspettano, classe: 'c-aspetta', stato: 'aspetta te', fornitore: '', dice: T.tabellone.areWaiting(plurale(g.aspettano.length, ...T.n.agentIs)), dentro: `<span>${T.tabellone.waiting}</span>` },
     { chiave: 'errori', lista: g.errori, classe: 'c-errore', stato: 'errore', fornitore: '', dice: T.tabellone.inError(plurale(g.errori.length, ...T.n.agent)), dentro: `<span>${T.tabellone.errors}</span>` }
   ]
@@ -453,7 +455,7 @@ function elencoLetture(lista) {
 /** L'elenco che si apre sotto un numero del tabellone: proprio gli agenti contati lì, uno per riga. */
 function elencoTabellone(q, v, filtrato) {
   const sbx = inSandbox(q)
-  const fotoBot = new Map(q.bot.map((b) => [b.nome.toLowerCase(), { ico: chiaveIcona(b), foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null, diBot: b }]))
+  const fotoBot = new Map(q.bot.map((b) => [b.nome.toLowerCase(), { ico: chiaveIcona(b), foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null, colore: b.colore ?? null, diBot: b }]))
   const riga = (a) => {
     const f = a.bot ? fotoBot.get(a.nome.toLowerCase()) : null
     const bersaglio = versoAgente(a, f && f.diBot)
@@ -597,15 +599,17 @@ const cartDi = (a, q) => {
   if (id === 'altri') return { cart: a.bot ? T.bot.tag : (a.agente || '').split(' ')[0].toLowerCase() }
   return { marca: marchio(id, { vivo: a.stato === 'al lavoro', loghi: conLoghi(q), dice: nomeCli(id, [a], conLoghi(q)), solo: Boolean(cliScritta(a, q)) }) }
 }
-export function ritratto({ nome, ico = nome, bot = false, foto = null, sua = null, emoji = null, cart = '', marca = '', sbx = null, ctx = null }) {
+export function ritratto({ nome, ico = nome, bot = false, foto = null, sua = null, emoji = null, colore = null, cart = '', marca = '', sbx = null, ctx = null }) {
   // `marca`: il simbolo del fornitore (HTML di `marchio`) al posto della parola nel cartellino.
   // `sbx`: le prove della sandbox che sta eseguendo: sulla foto compare il lucchetto.
+  // `colore`: il fondo dell'avatar scelto in Orca (`avatarColor`): un rettangolo SVG sotto l'immagine, niente stili in linea.
   const k = ctx ? ' con-ctx' : ''
   const cartellino = (ctx ? CTX.bordo(ctx) : '') + (marca ? `<span class="cart marca">${marca}</span>` : cart ? `<span class="cart">${e(cart)}</span>` : '') + lucchettoPfp(sbx)
-  if (bot && !sua && emoji && !haFoto(foto)) return `<span class="pfp faccina${k}" aria-hidden="true"><span class="vetro"><span class="emoji">${e(emoji)}</span></span>${cartellino}</span>`
-  if (bot && sua) return `<span class="pfp sua${sua.intera ? ' intera' : ''} rotta${k}"${datiSua(sua)} aria-hidden="true"><span class="vetro"><img alt="" decoding="async">${icona(ico)}</span>${cartellino}</span>`
+  const fondo = bot && colore ? `<svg class="fondo-avatar" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><rect width="1" height="1" fill="${e(colore)}"/></svg>` : ''
+  if (bot && !sua && emoji && !haFoto(foto)) return `<span class="pfp faccina${k}" aria-hidden="true"><span class="vetro">${fondo}<span class="emoji">${e(emoji)}</span></span>${cartellino}</span>`
+  if (bot && sua) return `<span class="pfp sua${sua.intera ? ' intera' : ''} rotta${k}"${datiSua(sua)} aria-hidden="true"><span class="vetro">${fondo}<img alt="" decoding="async">${icona(ico)}</span>${cartellino}</span>`
   const mascotte = bot && haFoto(foto)
-  const dentro = bot ? `${mascotte ? `<img src="./pfp/${foto}.svg" alt="" decoding="async">` : ''}${icona(ico)}` : `<svg class="volto" viewBox="-3 -3 34 34" aria-hidden="true">${voltoDalNome(nome)}</svg>`
+  const dentro = bot ? `${fondo}${mascotte ? `<img src="./pfp/${foto}.svg" alt="" decoding="async">` : ''}${icona(ico)}` : `<svg class="volto" viewBox="-3 -3 34 34" aria-hidden="true">${voltoDalNome(nome)}</svg>`
   return `<span class="pfp${mascotte ? ' foto' : ''}${k}"${mascotte ? ' data-foto' : ''} aria-hidden="true"><span class="vetro">${dentro}</span>${cartellino}</span>`
 }
 const datiSua = (sua) => ` data-sua="${e(sua.bot)}" data-impronta="${e(sua.impronta)}"`
@@ -615,14 +619,16 @@ const datiSua = (sua) => ` data-sua="${e(sua.bot)}" data-impronta="${e(sua.impro
  * La foto sua sta su un fondo scuro: una figura (`intera`) si vede tutta, con un filo di margine; una foto
  * piena riempie il riquadro e si ritaglia ai lati. In nessun caso viene deformata.
  */
-const ritrattoSvg = (nome, foto, x, y, s, sua = null, emoji = null) => {
+const ritrattoSvg = (nome, foto, x, y, s, sua = null, emoji = null, colore = null) => {
   const ico = icona(nome, ` x="${x + 3}" y="${y + 3}" width="${s - 6}" height="${s - 6}"`), cornice = `<rect class="cornice" x="${x}" y="${y}" width="${s}" height="${s}"/>`
-  if (!sua && emoji && !haFoto(foto)) return `<g class="ritratto faccina"><rect class="fondo" x="${x}" y="${y}" width="${s}" height="${s}"/><text class="emoji" x="${x + s / 2}" y="${y + s / 2}" text-anchor="middle" dominant-baseline="central">${e(emoji)}</text>${cornice}</g>`
+  // Il fondo scelto in Orca per l'avatar (`avatarColor`): sotto l'immagine, mai sopra.
+  const fondo = colore ? `<rect class="fondo-avatar" x="${x}" y="${y}" width="${s}" height="${s}" fill="${e(colore)}"/>` : ''
+  if (!sua && emoji && !haFoto(foto)) return `<g class="ritratto faccina"><rect class="fondo" x="${x}" y="${y}" width="${s}" height="${s}"/>${fondo}<text class="emoji" x="${x + s / 2}" y="${y + s / 2}" text-anchor="middle" dominant-baseline="central">${e(emoji)}</text>${cornice}</g>`
   if (sua) {
     const m = sua.intera ? 2 : 0
-    return `<g class="ritratto sua rotta"${datiSua(sua)}><rect class="fondo" x="${x}" y="${y}" width="${s}" height="${s}"/><image x="${x + m}" y="${y + m}" width="${s - 2 * m}" height="${s - 2 * m}" preserveAspectRatio="xMidYMid ${sua.intera ? 'meet' : 'slice'}"/>${ico}${cornice}</g>`
+    return `<g class="ritratto sua rotta"${datiSua(sua)}><rect class="fondo" x="${x}" y="${y}" width="${s}" height="${s}"/>${fondo}<image x="${x + m}" y="${y + m}" width="${s - 2 * m}" height="${s - 2 * m}" preserveAspectRatio="xMidYMid ${sua.intera ? 'meet' : 'slice'}"/>${ico}${cornice}</g>`
   }
-  return haFoto(foto) ? `<g class="ritratto" data-foto><image href="./pfp/${foto}.svg" x="${x}" y="${y}" width="${s}" height="${s}"/>${ico}${cornice}</g>` : icona(nome, ` x="${x}" y="${y}" width="${s}" height="${s}"`)
+  return haFoto(foto) ? `<g class="ritratto" data-foto>${fondo}<image href="./pfp/${foto}.svg" x="${x}" y="${y}" width="${s}" height="${s}"/>${ico}${cornice}</g>` : colore ? `<g class="ritratto">${fondo}${icona(nome, ` x="${x}" y="${y}" width="${s}" height="${s}"`)}${cornice}</g>` : icona(nome, ` x="${x}" y="${y}" width="${s}" height="${s}"`)
 }
 const fotoUmano = (x, y, s, px) => `<g class="ritratto umano" data-foto><image href="${TU().foto(px)}" x="${x}" y="${y}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid slice"/>${icona('·tu', ` x="${x + 4}" y="${y + 4}" width="${s - 8}" height="${s - 8}"`)}<rect class="cornice" x="${x}" y="${y}" width="${s}" height="${s}"/></g>`
 
@@ -800,6 +806,7 @@ export function flusso(q, ora) {
       foto: b.foto,
       sua: suaDi(b),
       emoji: b.emoji ?? null,
+      colore: b.colore ?? null,
       chat: chatDi(b),
       server: b.server ? b.server.nome : '',
       ctx: CTX.diBot(q, b),
@@ -1020,7 +1027,7 @@ function figliSvg({ lista = [], usciti = [], nati = [], spenti = [], max = 5, ch
   return { html: `${bollo}<g class="figli">${mostrati.map(pip).join('')}${piu}</g>`, vivi, cassa: [sinistra + 4, sotto, sinistra + 14 + (mostrati.length + (resto ? 1.4 : 0)) * 15, sotto + 19] }
 }
 
-function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta', ico, foto = null, sua = null, emoji = null, umano = 0, id = '', nome, righe = [], classe = '', azione = '', dice = [], pillola = null, aCapo = false, bollino = null, ctx = null, server = '', fuori = '' }) {
+function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta', ico, foto = null, sua = null, emoji = null, colore = null, umano = 0, id = '', nome, righe = [], classe = '', azione = '', dice = [], pillola = null, aCapo = false, bollino = null, ctx = null, server = '', fuori = '' }) {
   // Quello che si legge sulla carta; `nome` resta la chiave del nodo.
   const scritto0 = nomeBreve({ nome, server })
   const conFoto = Boolean(sua) || haFoto(foto) || Boolean(emoji)
@@ -1034,7 +1041,7 @@ function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta',
   if (forma === 'riga') {
     const s = umano ? h - 10 : conFoto ? 30 : h >= 50 ? 24 : 20, ix = x - w / 2 + (umano ? 5 : conFoto ? 8 : 10), tx = ix + s + 9, larghi = Math.floor((w - (tx - (x - w / 2)) - 5) / 5.75)
     const y0 = y - (righe.length * 12) / 2 + 3, ultima = righe.length - 1
-    const faccia = (umano ? fotoUmano(ix, y - s / 2, s, umano) : ritrattoSvg(ico, foto, ix, y - s / 2, s, sua, emoji)) + (ctx ? CTX.metro(ctx, ix, y - s / 2, s, `x="${ix + s / 2}" y="${y + s / 2 + 9}" text-anchor="middle"`) : '')
+    const faccia = (umano ? fotoUmano(ix, y - s / 2, s, umano) : ritrattoSvg(ico, foto, ix, y - s / 2, s, sua, emoji, colore)) + (ctx ? CTX.metro(ctx, ix, y - s / 2, s, `x="${ix + s / 2}" y="${y + s / 2 + 9}" text-anchor="middle"`) : '')
     dentro = `${faccia}${suServerSvg(server, x + w / 2 - 15, y - h / 2 + 4)}<text class="nome" x="${tx}" y="${y0}">${e(tronca(scritto0, Math.floor(larghi * 0.76)))}</text>${righe.map((r, i) => (pillola && i === ultima ? '' : `<text class="ruolo${i === ultima && righe.length > 1 ? ' st' : ''}${suaDiRiga(r)}" x="${tx}" y="${y0 + 12.5 * (i + 1)}">${e(stringi(testoDi(r), larghi))}</text>`)).join('')}`
     if (pillola) {
       const t = stringi(testoDi(righe[ultima]), larghi - 3) + ' ›', yp = y0 + 12.5 * righe.length
@@ -1052,7 +1059,7 @@ function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta',
     const scritto = bollino ? T.diagramma.msgBadge(bollino.n) : ''
     const lb = bollino ? larga(scritto) * 4.9 + 6 : 0
     const segno = bollino ? `<g class="bollino${bollino.vivo ? ' vivo' : ''}"><rect x="${x + w / 2 - lb - 4}" y="${alto + 4}" width="${lb}" height="12"/><text x="${x + w / 2 - 4 - lb / 2}" y="${alto + 13}" text-anchor="middle">${e(scritto)}</text></g>` : ''
-    dentro = `${ritrattoSvg(ico, foto, x - s / 2, alto + 7, s, sua, emoji)}${suServerSvg(server, x - s / 2 - 16, alto + 8)}${ctx ? CTX.metro(ctx, x - s / 2, alto + 7, s, `x="${x + s / 2 + 4}" y="${alto + 7 + s}"`) : ''}${nomi.map((t, i) => `<text class="nome${h >= 62 ? '' : ' piccolo'}" x="${x}" y="${yn + i * 13}" text-anchor="middle">${e(t)}</text>`).join('')}${righe.map((r, i) => `<text class="ruolo${i === righe.length - 1 ? ' st' : ''}${suaDiRiga(r)}" x="${x}" y="${yn + giu + 12.5 * (i + 1)}" text-anchor="middle">${e(tronca(testoDi(r), larghi))}</text>`).join('')}${segno}`
+    dentro = `${ritrattoSvg(ico, foto, x - s / 2, alto + 7, s, sua, emoji, colore)}${suServerSvg(server, x - s / 2 - 16, alto + 8)}${ctx ? CTX.metro(ctx, x - s / 2, alto + 7, s, `x="${x + s / 2 + 4}" y="${alto + 7 + s}"`) : ''}${nomi.map((t, i) => `<text class="nome${h >= 62 ? '' : ' piccolo'}" x="${x}" y="${yn + i * 13}" text-anchor="middle">${e(t)}</text>`).join('')}${righe.map((r, i) => `<text class="ruolo${i === righe.length - 1 ? ' st' : ''}${suaDiRiga(r)}" x="${x}" y="${yn + giu + 12.5 * (i + 1)}" text-anchor="middle">${e(tronca(testoDi(r), larghi))}</text>`).join('')}${segno}`
   }
   const preme = azione ? premibile('nodo:' + nome, [nome, ...righe.map(testoDi), bollino ? bollino.dice : '', dice[dice.length - 1] || ''].filter(Boolean).join(', ')) : ''
   const appesi = figli ? figliSvg(figli, x - w / 2, y + h / 2, y - h / 2, { nome, ora }).html : ''
@@ -1130,7 +1137,7 @@ function disegno(f, largo, vista = {}) {
   nodi.push({ x: xt, y: Y.tu, w: wt, h: A.tu, forma: 'riga', ico: '·tu', ...(TU() ? { umano: largo ? 256 : 128, nome: TU().nome, righe: TU().righe } : { nome: T.diagramma.you, righe: [] }), classe: 'tu', dice: [TU() ? TU().dice : T.diagramma.you, o ? (o.aspettano ? T.hover.tasksWaitingIn(plurale(o.aspettano, ...T.n.taskIs), o.snodo ? T.coda.theQueue : T.coda.botQueue(o.nome)) : T.hover.nothingWaitingIn(o.snodo ? T.coda.theQueue : T.coda.botQueue(o.nome))) : '', u.aspettano ? T.hover.agentsWaitingTerminals(plurale(u.aspettano, ...T.n.agentIs)) : T.hover.noAgentWaitingTerminals] })
   nodi.push(
     o
-      ? { x: xh, y: Y.lead, w: wh, h: A.lead + (o.leggi ? 12 : 0), k: o.stato[0], forma: 'riga', ico: o.ico, foto: o.foto, sua: o.sua, emoji: o.emoji, ctx: o.ctx || null, id, nome: o.nome, righe: [o.snodo ? T.diagramma.allBots : T.diagramma.orchestrator, ...(o.stato[2] ? [{ t: o.stato[2], k: 'lavoro' }] : []), o.stato[1], ...(o.leggi ? [{ t: o.leggi === 1 ? T.stato.toRead : T.stato.nToRead(o.leggi), k: 'leggi' }] : [])], azione: chatLead, figli: figliDi(o), ora: f.ora, dice: [o.snodo ? T.hover.queueNode : T.hover.orchestrator(o.nome), dueStati(o.stato), o.leggi ? (o.leggi === 1 ? T.stato.toRead : T.stato.nToRead(o.leggi)) : '', o.ctx ? CTX.riga1(o.ctx) : '', dicePerFigli(o), T.hover.queueLine(o.aspettano, o.inCoda), o.consegne ? T.hover.handoffs(plurale(o.consegne, ...T.n.handoff), o.inCorso) : '', o.msgWorker ? T.hover.todayWithWorkers(messaggi(o.msgWorker)) : '', clicChat(o)], pillola: o.aspettano && o.stato[0] === 'aspetta' ? { azione: azVai('coda'), chiave: 'coda:' + o.nome, dice: [T.hover.tasksWaiting(plurale(o.aspettano, ...T.n.taskIs)), T.hover.queueView] } : null }
+      ? { x: xh, y: Y.lead, w: wh, h: A.lead + (o.leggi ? 12 : 0), k: o.stato[0], forma: 'riga', ico: o.ico, foto: o.foto, sua: o.sua, emoji: o.emoji, colore: o.colore || null, ctx: o.ctx || null, id, nome: o.nome, righe: [o.snodo ? T.diagramma.allBots : T.diagramma.orchestrator, ...(o.stato[2] ? [{ t: o.stato[2], k: 'lavoro' }] : []), o.stato[1], ...(o.leggi ? [{ t: o.leggi === 1 ? T.stato.toRead : T.stato.nToRead(o.leggi), k: 'leggi' }] : [])], azione: chatLead, figli: figliDi(o), ora: f.ora, dice: [o.snodo ? T.hover.queueNode : T.hover.orchestrator(o.nome), dueStati(o.stato), o.leggi ? (o.leggi === 1 ? T.stato.toRead : T.stato.nToRead(o.leggi)) : '', o.ctx ? CTX.riga1(o.ctx) : '', dicePerFigli(o), T.hover.queueLine(o.aspettano, o.inCoda), o.consegne ? T.hover.handoffs(plurale(o.consegne, ...T.n.handoff), o.inCorso) : '', o.msgWorker ? T.hover.todayWithWorkers(messaggi(o.msgWorker)) : '', clicChat(o)], pillola: o.aspettano && o.stato[0] === 'aspetta' ? { azione: azVai('coda'), chiave: 'coda:' + o.nome, dice: [T.hover.tasksWaiting(plurale(o.aspettano, ...T.n.taskIs)), T.hover.queueView] } : null }
       : { x: xh, y: Y.lead, w: wh, h: A.lead, k: 'previsto', forma: 'riga', ico: f.lead, nome: f.lead, righe: [T.diagramma.orchestrator, T.diagramma.notBotYet], classe: 'previsto', dice: [T.hover.orchestrator(f.lead), T.hover.notOrcaBot, T.hover.checkSetting] }
   )
   const statoUfficio = u.aspettano ? `${u.aspettano} ${T.stato.waitingOnYou}` : u.errori ? `${u.errori} ${T.stato.failing}` : T.diagramma.noOneWaiting
@@ -1180,7 +1187,7 @@ function disegno(f, largo, vista = {}) {
     // Con le carte strette lo stato si dice in meno lettere.
     const breve = wb < 96 ? b.stato[1].replace(T.stato.workersBusy, wb < 80 ? T.stato.working : T.stato.workersBusy).replace(T.stato.waitingOnYou, T.stato.forYou) : b.stato[1]
     const rigaLeggi = b.leggi ? { t: b.leggi === 1 ? T.stato.toRead : T.stato.nToRead(b.leggi), k: 'leggi' } : null
-    carteBot.push({ x, y: su + altaRiga[r] / 2, w: wb, h: altaRiga[r], k: b.stato[0], ico: b.ico, foto: b.foto, sua: b.sua, emoji: b.emoji, ctx: b.ctx || null, server: b.server || '', id, nome: b.nome, aCapo: true, righe: [...(b.stato[2] ? [{ t: wb < 80 ? T.stato.working : b.stato[2], k: 'lavoro' }] : []), breve, ...(rigaLeggi ? [rigaLeggi] : [])], classe: b.previsto ? 'previsto' : '', azione: chat, figli: figliDi(b), ora: f.ora, msg: b.msg ? { n: b.msg, vivo: b.vivo, dice: T.hover.todayWithLead(messaggi(b.msg), f.lead) } : null, dice: [T.hover.botKind(b.nome, b.previsto), b.server ? T.server.livesOn(b.server) : '', b.previsto ? T.hover.notOrcaBotYet : dueStati(b.stato), rigaLeggi ? rigaLeggi.t : '', b.ctx ? CTX.riga1(b.ctx) : '', b.previsto ? '' : f.diTutti ? T.hover.openInQueue(plurale(b.aperti, ...T.n.openItem)) : T.hover.todayWithLead(messaggi(b.msg), f.lead), dicePerFigli(b), ...lavoroDi(b), clicChat(b)] })
+    carteBot.push({ x, y: su + altaRiga[r] / 2, w: wb, h: altaRiga[r], k: b.stato[0], ico: b.ico, foto: b.foto, sua: b.sua, emoji: b.emoji, colore: b.colore || null, ctx: b.ctx || null, server: b.server || '', id, nome: b.nome, aCapo: true, righe: [...(b.stato[2] ? [{ t: wb < 80 ? T.stato.working : b.stato[2], k: 'lavoro' }] : []), breve, ...(rigaLeggi ? [rigaLeggi] : [])], classe: b.previsto ? 'previsto' : '', azione: chat, figli: figliDi(b), ora: f.ora, msg: b.msg ? { n: b.msg, vivo: b.vivo, dice: T.hover.todayWithLead(messaggi(b.msg), f.lead) } : null, dice: [T.hover.botKind(b.nome, b.previsto), b.server ? T.server.livesOn(b.server) : '', b.previsto ? T.hover.notOrcaBotYet : dueStati(b.stato), rigaLeggi ? rigaLeggi.t : '', b.ctx ? CTX.riga1(b.ctx) : '', b.previsto ? '' : f.diTutti ? T.hover.openInQueue(plurale(b.aperti, ...T.n.openItem)) : T.hover.todayWithLead(messaggi(b.msg), f.lead), dicePerFigli(b), ...lavoroDi(b), clicChat(b)] })
   })
   archi.push(...filiBot.sort((x, y) => x[0] - y[0]).map((x) => x[1]))
   nodi.push(...carteBot)
@@ -1361,7 +1368,7 @@ function albero(f, largo, vista = {}) {
         const rigaLeggi = nd.leggi ? { t: nd.leggi === 1 ? T.stato.toRead : T.stato.nToRead(nd.leggi), k: 'leggi' } : null
         const chat = nd.finto ? '' : azApri(nd.chat, 'bot:' + nd.nome)
         const riporta = nd.finto ? '' : nd.sopra === null ? G.treeNoLevel : !a.conGerarchia ? '' : nd.sopra.length ? G.treeReportsTo(nd.sopra.join(', ')) : G.treeReportsToYou
-        nodi.push({ bot: nd.id || '', x: nd.x, y, w: l.w, h: A.bot + (nd.stato[2] ? 12 : 0) + (nd.leggi ? 12 : 0), k: nd.stato[0], ico: nd.ico, foto: nd.foto, sua: nd.sua, emoji: nd.emoji, ctx: nd.ctx || null, server: nd.server || '', id, nome: nd.nome, righe: [...(nd.stato[2] ? [{ t: l.w < 80 ? T.stato.working : nd.stato[2], k: 'lavoro' }] : []), breve, ...(rigaLeggi ? [rigaLeggi] : [])], classe: nd.finto ? 'snodo-team' : l.riga.senza ? 'previsto' : '', azione: chat, figli: figliDi(nd), ora: f.ora, dice: [nd.finto ? G.treeTeam(nd.nome, nd.stato[1]) : T.hover.botKind(nd.nome, false), nd.finto ? '' : nd.livello ? G.treeLevel(nd.livello, b.t.nome) : b.t.nome, riporta, nd.finto ? '' : dueStati(nd.stato), rigaLeggi ? rigaLeggi.t : '', nd.server ? T.server.livesOn(nd.server) : '', nd.finto ? '' : T.hover.botChat(nd.nome, nd.chat)] })
+        nodi.push({ bot: nd.id || '', x: nd.x, y, w: l.w, h: A.bot + (nd.stato[2] ? 12 : 0) + (nd.leggi ? 12 : 0), k: nd.stato[0], ico: nd.ico, foto: nd.foto, sua: nd.sua, emoji: nd.emoji, colore: nd.colore || null, ctx: nd.ctx || null, server: nd.server || '', id, nome: nd.nome, righe: [...(nd.stato[2] ? [{ t: l.w < 80 ? T.stato.working : nd.stato[2], k: 'lavoro' }] : []), breve, ...(rigaLeggi ? [rigaLeggi] : [])], classe: nd.finto ? 'snodo-team' : l.riga.senza ? 'previsto' : '', azione: chat, figli: figliDi(nd), ora: f.ora, dice: [nd.finto ? G.treeTeam(nd.nome, nd.stato[1]) : T.hover.botKind(nd.nome, false), nd.finto ? '' : nd.livello ? G.treeLevel(nd.livello, b.t.nome) : b.t.nome, riporta, nd.finto ? '' : dueStati(nd.stato), rigaLeggi ? rigaLeggi.t : '', nd.server ? T.server.livesOn(nd.server) : '', nd.finto ? '' : T.hover.botChat(nd.nome, nd.chat)] })
       }
     }
   }
@@ -1768,7 +1775,7 @@ function tabellaBot(b, ora, n, q, vista) {
   const letture = b.daLeggere || []
   const prove = inSandbox(q).perBot.get(b.id)
   const marcaLeggi = letture.length ? `<span class="stato leggi">${segno('leggi')}${e(letture.length === 1 ? T.stato.toRead : T.stato.nToRead(letture.length))}</span>` : ''
-  const testa = `<div class="bot-testa">${ritratto({ nome: b.nome, ico: chiaveIcona(b), bot: true, foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null, sbx: prove })}<div class="bot-chi"><div class="bot-riga"><span class="bot-nome taglia">${suServer(b)}${e(nomeBreve(b))}</span>${lavora ? `<span class="stati"><span class="stato lavoro">${segno('lavoro')}${e(lavora)}</span><span class="stato ${k}">${segno(k)}${e(testo)}</span></span>` : `<span class="stato ${k}">${segno(k)}${e(testo)}</span>`}${marcaLeggi}${vecchioSu(b)}</div>${letture.length ? `<ul class="righe da-leggere">${elencoDaLeggere(letture)}</ul>` : ''}<p class="bot-cosa">${e(b.specialita)}</p>${suCosaBot(b, sessioneDi(q, b.nome), q)}${tastiSandbox(prove, 'bot:' + b.id)}${chatDi(b) ? `<button type="button" class="collega chat"${azApri(chatDi(b))}>${T.bot.openChat}</button>` : ''}</div></div>`
+  const testa = `<div class="bot-testa">${ritratto({ nome: b.nome, ico: chiaveIcona(b), bot: true, foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null, colore: b.colore ?? null, sbx: prove })}<div class="bot-chi"><div class="bot-riga"><span class="bot-nome taglia">${suServer(b)}${e(nomeBreve(b))}</span>${lavora ? `<span class="stati"><span class="stato lavoro">${segno('lavoro')}${e(lavora)}</span><span class="stato ${k}">${segno(k)}${e(testo)}</span></span>` : `<span class="stato ${k}">${segno(k)}${e(testo)}</span>`}${marcaLeggi}${vecchioSu(b)}</div>${letture.length ? `<ul class="righe da-leggere">${elencoDaLeggere(letture)}</ul>` : ''}<p class="bot-cosa">${e(b.specialita)}</p>${suCosaBot(b, sessioneDi(q, b.nome), q)}${tastiSandbox(prove, 'bot:' + b.id)}${chatDi(b) ? `<button type="button" class="collega chat"${azApri(chatDi(b))}>${T.bot.openChat}</button>` : ''}</div></div>`
   // La scheda personaggio: la sessione del bot come la vede il Motore (la sua casa è ~/.orca/bots/<nome>).
   const s = sessioneDi(q, b.nome)
   // Lo stato della sessione: quello del file di stato, se è fresco; altrimenti quello che dice Orca del bot.
@@ -1986,7 +1993,7 @@ export function ufficio(q, ora, vista = {}) {
     .filter((p) => p.agenti.length)
     .sort((x, y) => ordine(x.agenti[0], y.agenti[0]))
   const vuote = progetti.filter((p) => !p.agenti.length)
-  const fotoBot = new Map(q.bot.map((b) => [b.nome.toLowerCase(), { ico: chiaveIcona(b), foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null }]))
+  const fotoBot = new Map(q.bot.map((b) => [b.nome.toLowerCase(), { ico: chiaveIcona(b), foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null, colore: b.colore ?? null }]))
   const nota = q.fonti.motore.spento
     ? T.ufficio.notes.cliOff[q.fonti.ufficioDa] || ''
     : q.fonti.ufficioDa === 'cli' && q.fonti.motore.ultimi ? T.ufficio.notes.cliWithLast : (T.ufficio.notes.full[q.fonti.ufficioDa] || '') + (q.fonti.ufficioDa === 'motore' && CTX.presente(q) ? T.contesto.officeNote : '')
@@ -2123,7 +2130,7 @@ function avatar(p, stanza, id, dati) {
   const k = ins ? 'aspetta' : chiave(a.stato), viva = SVEGLIO(a) || Boolean(ins)
   const f = a.bot ? dati.fotoBot.get(a.nome.toLowerCase()) : null
   const faccia = a.bot
-    ? ritrattoSvg(f ? f.ico : a.nome, f ? f.foto : null, x, y, s, f ? f.sua : null, f ? f.emoji : null)
+    ? ritrattoSvg(f ? f.ico : a.nome, f ? f.foto : null, x, y, s, f ? f.sua : null, f ? f.emoji : null, f ? f.colore : null)
     : `<svg class="volto" x="${x}" y="${y}" width="${s}" height="${s}" viewBox="-3 -3 34 34" aria-hidden="true">${voltoDalNome(a.nome)}</svg>`
   const cx = x + s / 2
   // Chi lavora ha la scrivania davanti: il piano, lo schermo e tre tasti che battono.

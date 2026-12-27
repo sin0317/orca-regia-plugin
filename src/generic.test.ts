@@ -3519,6 +3519,41 @@ test('the card lists the sub-agents under their count, a few at most, in English
   assert.notEqual((ZH as any).stat.subMore(3), T.stat.subMore(3))
 })
 
+test('the avatar background colour set in Orca is used by mascots and emoji, never over an uploaded image', async () => {
+  const { coloreAvatar, facciaDi } = await import('./norma')
+  assert.equal(coloreAvatar('#F4C4CF'), '#f4c4cf')
+  assert.equal(coloreAvatar('#abc'), '#abc')
+  assert.equal(coloreAvatar('red'), null)
+  assert.equal(coloreAvatar('<b>#fff</b>'), null)
+  // A mascot keeps the colour; an uploaded image never gets one.
+  const sua = { impronta: 'i', intera: true, url: 'data:image/png;base64,AA' }
+  assert.equal((facciaDi({ id: 'b1', nome: '虚拟细胞', casa: 'cell', avatar: 'mascot:Q1', sua, colore: '#f4c4cf' }) as any).colore, '#f4c4cf')
+  assert.equal('colore' in facciaDi({ id: 'b2', nome: '秘书', casa: 'secretary', avatar: 'upload:abc', sua, colore: '#f4c4cf' }), false)
+  // leggiFoto reads avatarColor from bot.json.
+  const { leggiFoto } = await import('./fonti')
+  const f = finte()
+  f.dip.elenca = async (d) => (d.endsWith('/.orca/bots') ? ['cell'] : [])
+  f.dip.vero = async (p) => p
+  f.dip.leggiFile = async (p) => JSON.stringify(p.includes('/cell/') ? { id: 'b1', name: '虚拟细胞', avatar: 'mascot:Q1', avatarColor: '#f4c4cf' } : {})
+  const foto = await leggiFoto(f.dip, '~/.orca/bots', [], [])
+  assert.deepEqual([foto[0].colore, foto[0].avatar], ['#f4c4cf', 'mascot:Q1'])
+  // The panel draws the colour behind the avatar in the Overview, the Office and the diagram.
+  const V = await import('../panel/viste.js')
+  const q = quadro()
+  const atl = q.bot.find((b) => b.nome === 'Atlas')!
+  atl.colore = '#f4c4cf'
+  atl.fotoSua = { impronta: 'i', intera: true }
+  for (const html of [V.panoramica(q, NOW, {}), V.ufficio(q, NOW, {}), V.ufficio(q, NOW, { lista: true }), V.diagramma(q, NOW, {})]) {
+    assert.ok(html.includes('fill="#f4c4cf"'), html.slice(0, 100))
+  }
+  // No colour set: nothing changes.
+  const senza = quadro()
+  senza.bot.find((b) => b.nome === 'Atlas')!.fotoSua = { impronta: 'i', intera: true }
+  assert.equal((V.panoramica(senza, NOW, {}) + V.ufficio(senza, NOW, {})).includes('fondo-avatar'), false)
+  assert.equal(V.ritratto({ nome: 'x', bot: true, sua: { bot: 'b', impronta: 'i', intera: true }, colore: '#f4c4cf' }).includes('fondo-avatar'), true)
+  assert.equal(V.ritratto({ nome: 'x', bot: true, sua: { bot: 'b', impronta: 'i', intera: true } }).includes('fondo-avatar'), false)
+})
+
 test('a finished unread result is to read, not amber waiting, and a sub-session shows on its bot', async () => {
   const { risultatoDaLeggere, normaSchede } = await import('./norma')
   const fatto = { state: 'done', activity: { listed: true, status: 'done', unread: true, clearable: true } }
@@ -3573,11 +3608,17 @@ test('the tabellone always shows the unread count beside working, opens the to-r
   const vuoto = V.tabellone(q, {})
   assert.ok(vuoto.includes('data-tab="leggi"'))
   assert.ok(/data-conta="leggi">0</.test(vuoto))
-  assert.ok(vuoto.includes('class="tab-n c-leggi zero"'))
+  // Unread is on the same level as working (`primo`, same big number and weight), zero included.
+  assert.ok(vuoto.includes('class="tab-n c-leggi primo zero"') && vuoto.includes('class="tab-n c-lavoro primo"'))
   assert.ok(vuoto.includes(`<span>${T.tabellone.unread}</span>`))
   assert.equal(ZH.tabellone.unread, '未读')
   // Right next to the big working number, before the providers and the other states.
   assert.ok(vuoto.indexOf('data-tab="lavoro"') < vuoto.indexOf('data-tab="leggi"') && vuoto.indexOf('data-tab="leggi"') < vuoto.indexOf('tab-forn'))
+  // The «other» provider group is not shown, even when unknown agents are working.
+  const conAltri = quadro()
+  const stanza = conAltri.progetti[0]
+  stanza.agenti.push({ ...stanza.agenti[0], nome: 'Sconosciuto', agente: 'Sconosciuto', modello: '', stato: 'al lavoro' })
+  assert.equal(V.tabellone(conAltri, {}).includes('data-tab="altri"'), false)
   const con = quadro()
   con.bot[0].daLeggere = [{ nome: 'the answer', apri: { percorso: HOME + '/notes', terminale: 't-done', leggi: true } }]
   const uno = V.tabellone(con, {})

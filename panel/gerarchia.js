@@ -121,7 +121,7 @@ export function regolaCambiata(q, nome, valore) {
 
 // ---------- la vista ----------
 
-const faccia = (b) => ritratto({ nome: b.nome, ico: chiaveIcona(b), bot: true, foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null })
+const faccia = (b) => ritratto({ nome: b.nome, ico: chiaveIcona(b), bot: true, foto: b.foto, sua: suaDi(b), emoji: b.emoji ?? null, colore: b.colore ?? null })
 const menu = (attributi, voci, scelto, etichetta) => `<label class="scegli"><span class="suono">${e(etichetta)}</span><select ${attributi}>${voci.map(([v, t]) => `<option value="${e(v)}"${String(v) === String(scelto) ? ' selected' : ''}>${e(t)}</option>`).join('')}</select></label>`
 
 function sezioneTeam(q) {

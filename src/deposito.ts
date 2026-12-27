@@ -237,7 +237,7 @@ export const CHIAVE_BOT_DEI_SERVER = 'orca.bots.pairedHostList.'
 const MASSIMO_SERVER_NEL_DEPOSITO = 32
 
 /** Di un bot di un server abbinato, quello che serve: chi è e che foto profilo ha scelto in Orca (`avatar`, com'è scritto lì). */
-export type BotDiServer = { id: string; nome: string; avatar: string }
+export type BotDiServer = { id: string; nome: string; avatar: string; colore?: string }
 
 const LATIN1 = new TextDecoder('latin1')
 /** Il nome della chiave nel `localStorage` di Orca, o '' se la voce non ha quella forma (origine, zero, nome). */
@@ -318,7 +318,8 @@ export function botDeiServer(voci: Voce[]): BotDiServer[] {
     for (const b of Array.isArray(letto?.bots) ? letto.bots.slice(0, 100) : []) {
       const id = typeof b?.id === 'string' ? b.id.toLowerCase() : ''
       if (!UUID.test(id) || bot.has(id)) continue
-      bot.set(id, { id, nome: typeof b.name === 'string' ? b.name.slice(0, 80) : '', avatar: typeof b.avatar === 'string' ? b.avatar.trim().slice(0, 80) : '' })
+      const colore = typeof b.avatarColor === 'string' ? b.avatarColor.trim().slice(0, 32) : ''
+      bot.set(id, { id, nome: typeof b.name === 'string' ? b.name.slice(0, 80) : '', avatar: typeof b.avatar === 'string' ? b.avatar.trim().slice(0, 80) : '', ...(colore ? { colore } : {}) })
     }
   }
   return [...bot.values()]

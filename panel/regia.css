@@ -252,6 +252,8 @@ h2 small.num { margin-left: auto; color: var(--testo); font-weight: 600; font-si
    ha una mascotte porta l'icona disegnata, e un agente il volto a quadretti ricavato dal nome. */
 .pfp { --lato: 56px; position: relative; display: block; flex: none; width: var(--lato); height: var(--lato); border: 1.5px solid var(--c, var(--menta2)); background: var(--pan2); }
 .pfp .vetro { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; }
+/* Il fondo scelto in Orca per l'avatar (`avatarColor`): un rettangolo SVG dietro l'immagine, non uno stile in linea. */
+.pfp .fondo-avatar { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .pfp img { width: 100%; height: 100%; display: block; object-fit: cover; filter: grayscale(1) contrast(1.2); }
 .pfp.foto .vetro::after { content: ""; position: absolute; inset: 0; background: var(--tinta, var(--menta)); mix-blend-mode: multiply; }
 .pfp.foto::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, var(--scansione, #04100c4d) 0 1px, transparent 1px 3px); pointer-events: none; }

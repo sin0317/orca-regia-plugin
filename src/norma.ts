@@ -323,10 +323,20 @@ export type FotoBot = {
   avatar: string
   sua: FotoSua | null
   /**
+   * Il colore di fondo dell'avatar scelto in Orca (`avatarColor` del bot.json, `#rrggbb`). Assente: quello di
+   * sempre. Un'immagine caricata non lo usa: resta com'è.
+   */
+  colore?: string
+  /**
    * Il bot vive su un server abbinato: qui la sua casa non c'è (`casa` è vuota) e l'`avatar` è quello che
    * l'Orca di questo computer si tiene da parte per la barra laterale. Si riconosce solo dall'id.
    */
   remoto?: true
+}
+/** Il colore di fondo di un avatar da `avatarColor` di bot.json: un esadecimale CSS (`#f4c4cf`). Altro: null. */
+export function coloreAvatar(x: unknown): string | null {
+  const c = typeof x === 'string' ? x.trim() : ''
+  return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(c) ? c.toLowerCase() : null
 }
 /**
  * L'immagine che un bot ha caricato in Orca (`avatar.png` nella sua casa; se manca, un `pfp.*`), già
@@ -386,7 +396,7 @@ export const emojiDi = (avatar: unknown): string | null => {
  * La faccia di un bot nel quadro, da quello che dice il suo bot.json: la mascotte, l'emoji o l'immagine
  * caricata. Una sola delle tre, come in Orca; nessuna: resta l'icona ricavata dal nome.
  */
-export const facciaDi = (f: FotoBot | null): { foto: string | null; emoji: string | null; fotoSua: { impronta: string; intera: boolean } | null; fotoManca?: true } => {
+export const facciaDi = (f: FotoBot | null): { foto: string | null; emoji: string | null; fotoSua: { impronta: string; intera: boolean } | null; colore?: string; fotoManca?: true } => {
   const a = avatarDi(f?.avatar)
   return {
     // Un'immagine caricata che qui non è arrivata: il pannello scrive le iniziali, non un disegno a caso.
@@ -395,7 +405,9 @@ export const facciaDi = (f: FotoBot | null): { foto: string | null; emoji: strin
     // leggere resta solo il suo id, e il pannello disegna l'icona.
     foto: a?.tipo === 'mascotte' && (EDIZIONE.mascotteNelPannello || !f?.sua) ? a.id : null,
     emoji: a?.tipo === 'emoji' ? a.emoji : null,
-    fotoSua: (a?.tipo === 'caricata' || (a?.tipo === 'mascotte' && !EDIZIONE.mascotteNelPannello)) && f?.sua ? { impronta: f.sua.impronta, intera: f.sua.intera } : null
+    fotoSua: (a?.tipo === 'caricata' || (a?.tipo === 'mascotte' && !EDIZIONE.mascotteNelPannello)) && f?.sua ? { impronta: f.sua.impronta, intera: f.sua.intera } : null,
+    // Il colore di fondo che Orca dà all'avatar: non si applica all'immagine caricata, che resta com'è.
+    ...(f?.colore && a?.tipo !== 'caricata' ? { colore: f.colore } : {})
   }
 }
 
