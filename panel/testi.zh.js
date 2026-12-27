@@ -263,7 +263,8 @@ export const ZH = {
     gone: '已离开',
     moreStartedBy: (x, padre) => `由 ${padre} 启动的${x}`,
     listedBelow: '它们列在下面它的卡片里',
-    startedBy: (x, padre) => `${padre} 启动了${x}`
+    startedBy: (x, padre) => `${padre} 启动了${x}`,
+    mainChat: '主聊天'
   },
 
   coda: {

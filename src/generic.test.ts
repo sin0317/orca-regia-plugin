@@ -2022,7 +2022,7 @@ test('a bot of a server with the same name as one here keeps its own workspaces,
   assert.deepEqual([la.foto, la.emoji, la.fotoSua], [null, null, null])
   // Two avatars in the Office, and each queue entry knows whose it is.
   assert.equal(q.progetti.flatMap((p: any) => p.agenti).filter((a: any) => a.bot && a.nome.startsWith('Atlas')).length, 2)
-  assert.deepEqual(q.coda.voci.filter((v: any) => v.bot === 'Atlas (hub)').map((v: any) => v.uid), [CLIC.item, 'a0000000-0000-4000-8000-000000000099:t:term_on_server'])
+  assert.deepEqual(q.coda.voci.filter((v: any) => v.bot === 'Atlas (hub)').map((v: any) => v.uid), [CLIC.item, 'a0000000-0000-4000-8000-000000000099:home:a0000000-0000-4000-8000-000000000099'])
 })
 
 // ---------- the panel never trusts a text it shows ----------
@@ -2296,7 +2296,8 @@ test('a live main chat and every running worker stay under the bot, even on anot
   const bots = [{ id, name: 'Dev', agent: 'codebuddy', paused: false, specialty: '' }]
   const schede = [
     { workspaceKind: 'folder', worktreeId: 'folder:home', repo: 'Bots', displayName: 'Dev', path: HOME + '/.orca/bots/dev', bot: 'Dev', agents: [
-      { address: home, state: 'done', agentType: 'codebuddy', conversationName: 'Dev', stateStartedAt: NOW - 60_000 }
+      { address: home, state: 'done', agentType: 'codebuddy', conversationName: 'Dev', stateStartedAt: NOW - 60_000 },
+      { address: 'orca_session_id:6f36ac96-5e7d-48cf-954d-2d0c23568d8a', state: 'done', agentType: 'codebuddy', conversationName: 'Dev', stateStartedAt: NOW - 90_000 }
     ] },
     { workspaceKind: 'git', worktreeId: 'repo::unread', repo: 'orca', displayName: 'unread', path: HOME + '/unread', bot: 'Dev', agents: [
       { address: 'orca_session_id:done-1', state: 'done', agentType: 'codebuddy', conversationName: 'old round', stateStartedAt: NOW - 29 * 60_000 },
@@ -2306,7 +2307,7 @@ test('a live main chat and every running worker stay under the bot, even on anot
       { address: 'orca_session_id:work-2', state: 'working', agentType: 'codebuddy', taskTitle: 'open the window', stateStartedAt: NOW - 8 * 60_000, activity: figlio('b') }
     ] },
     { workspaceKind: 'git', worktreeId: 'repo::regia', repo: 'plugin', displayName: 'regia', path: HOME + '/regia', bot: null, agents: [
-      { address: 'orca_session_id:work-3', state: 'working', agentType: 'codebuddy', taskTitle: 'keep it working', stateStartedAt: NOW - 2 * 60_000, activity: figlio('c') }
+      { address: 'orca_session_id:work-3', state: 'done', agentType: 'codebuddy', taskTitle: 'keep it working', stateStartedAt: NOW - 2 * 60_000, activity: figlio('c') }
     ] },
     { workspaceKind: 'git', worktreeId: 'repo::old', repo: 'orca', displayName: 'mobile', path: HOME + '/old', bot: 'Dev', agents: [
       { address: 'orca_session_id:old', state: 'done', agentType: 'codebuddy', conversationName: 'Mobile', stateStartedAt: NOW - 9 * 60_000 }
@@ -2319,16 +2320,20 @@ test('a live main chat and every running worker stay under the bot, even on anot
   ] }, chat: { chats: [] }, lavori: { workspaces: [] } } }
   const q = componi({ adesso: NOW, cli: { parte: normaCli({ bots, perBot, schede, automazioni: [], posta: [] }, HOME), quando: NOW, errore: null }, motore: { parte: null, errore: null }, motoreSpento: true, api: { workspaces: null }, botInArrivo: [], casa: HOME, opzioni: NEUTRE })
   const b = q.bot[0]
-  assert.deepEqual(b.figli?.map((f) => f.nome).sort(), ['Dev', 'keep it working', 'open the window', 'review the badge'])
+  assert.deepEqual(b.figli?.map((f) => f.nome).sort(), ['open the window', 'review the badge', '·main'])
+  assert.equal(b.figli?.filter((f) => f.chiave.startsWith('home:')).length, 1)
+  assert.ok(!b.figli?.some((f) => f.nome === 'Dev' || f.nome === 'keep it working'))
   assert.ok(b.figli?.every((f) => f.stato === 'lavoro'))
   assert.equal(b.figli?.find((f) => f.nome === 'review the badge')?.da, NOW - 5 * 60_000)
   assert.equal(b.sessione?.stato, 'al lavoro')
   assert.equal(q.coda.voci.length, 4)
-  assert.equal(q.coda.voci.filter((v) => v.numero === 0).map((v) => v.titolo).join(), 'Dev')
+  assert.deepEqual(q.coda.voci.filter((v) => v.numero === 0).map((v) => v.titolo), ['·main'])
   const V = await import('../panel/viste.js')
-  const disegnati = V.flusso(q, NOW).bot.find((x) => x.nome === 'Dev').worker
-  assert.deepEqual(disegnati.map((w) => w.stato), disegnati.map(() => 'al lavoro'))
-  assert.deepEqual(disegnati.map((w) => w.nome).sort(), ['Dev', 'keep it working', 'open the window', 'review the badge'])
+  const { T } = await import('../panel/testi.js')
+  const nodo = V.flusso(q, NOW).bot.find((x) => x.nome === 'Dev')
+  assert.equal(nodo.worker.length, nodo.figli.length)
+  assert.deepEqual(nodo.worker.map((w) => w.nome).sort(), ['open the window', 'review the badge', T.figlio.mainChat].sort())
+  assert.ok(nodo.worker.every((w) => w.stato === 'al lavoro'))
 })
 
 test('a bot working in two projects gets only its own workspace, found by id, not every workspace with the same name', () => {

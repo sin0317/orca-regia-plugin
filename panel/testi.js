@@ -267,7 +267,8 @@ const TESTI = {
     gone: 'gone',
     moreStartedBy: (x, padre) => `${x} started by ${padre}`,
     listedBelow: 'they are listed in its card below',
-    startedBy: (x, padre) => `${x} started by ${padre}`
+    startedBy: (x, padre) => `${x} started by ${padre}`,
+    mainChat: 'Main chat'
   },
 
   // The queue.

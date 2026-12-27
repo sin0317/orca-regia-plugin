@@ -783,7 +783,7 @@ export function flusso(q, ora) {
     const conWorker = diOggi.filter((m) => (m.da.nome === b.nome && m.a.ruolo === 'worker') || (m.a.nome === b.nome && m.da.ruolo === 'worker'))
     // Un ramo per chat o worker ancora acceso, non una scheda per worktree: la prima riga finita non copre chi corre.
     const STATO_RAMO = { lavoro: 'al lavoro', aspetta: 'aspetta te', errore: 'errore' }
-    const rami = (b.figli || []).filter((f) => !f.vecchio && f.tipo !== 'sub' && STATO_RAMO[f.stato])
+    const rami = (b.figli || []).filter((f) => !f.vecchio && f.tipo !== 'sub' && STATO_RAMO[f.stato]).map((f) => (f.chiave.startsWith('home:') ? { ...f, nome: T.figlio.mainChat } : f))
     const conLead = lead && b !== lead ? tra(b.nome, lead.nome) : []
     return {
       nome: b.nome,
@@ -800,7 +800,7 @@ export function flusso(q, ora) {
       leggi: b.daLeggere?.length || 0,
       msg: conLead.length,
       vivo: recente(conLead),
-      figli: b.figli || [],
+      figli: rami,
       consegne: consegne.length,
       inCorso: consegne.filter((x) => x.stato === 'working').length,
       msgWorker: conWorker.length,
@@ -1611,7 +1611,7 @@ function decisione(v, ora, verso, esiti, bot, lavora = '') {
   const conTasti = quesitiDi(v).some((x) => x.opzioni.length)
   return `<li class="dec p${v.priorita}${conTasti ? ' con-tasti' : ''}"><button type="button" class="dec-tasto"${verso.azione} data-k="dec:${e(v.uid)}" title="${e(verso.dice)}">
     <span class="dec-testa">${pallino(v)}<span class="prog taglia">${e(nomeCorsia(v.progetto))}</span>${scadenza(v, ora)}${vecchioSu(v)}</span>
-    <span class="dec-cosa">${e(v.testo)}</span>
+    <span class="dec-cosa">${e(v.testo === '·main' ? T.figlio.mainChat : v.testo)}</span>
   </button>
   <div class="dec-domande">${domanda(v, 'dec', esiti, bot, verso)}</div>
   <div class="dec-piede">${da ? `<span class="muto num">${T.coda.open(da)}</span>` : ''}${lavora}<button type="button" class="va collega"${verso.azione} data-k="va:${e(v.uid)}">${e(verso.dice)} ›</button></div></li>`
@@ -1621,7 +1621,7 @@ function decisione(v, ora, verso, esiti, bot, lavora = '') {
 function voceCorsia(v, ora, aperta, verso, esiti, bot, lavora = '') {
   const [k, testo] = STATO_BREVE[v.stato] || [chiave((STATO_ITEM[v.stato] || ['fermo'])[0]), (STATO_ITEM[v.stato] || [0, v.stato])[1]]
   const da = eta(v, ora), id = `task-${v.numero}`
-  return `<li class="voce p${v.priorita}${v.conPallino || v.priorita < 3 ? '' : ' grigia'}${aperta ? ' aperta' : ''}"><button type="button" class="voce-testa" data-voce="${e(v.uid)}" data-k="voce:${e(v.uid)}" aria-expanded="${aperta ? 'true' : 'false'}" aria-controls="${id}">${pallino(v)}<span class="cosa">${e(v.testo)}</span><span class="sotto"><span class="st c-${k}">${e(testo)}</span>${da ? `<span class="num">${T.coda.open(da)}</span>` : ''}${scadenza(v, ora)}${vecchioSu(v)}${lavora}</span></button>
+  return `<li class="voce p${v.priorita}${v.conPallino || v.priorita < 3 ? '' : ' grigia'}${aperta ? ' aperta' : ''}"><button type="button" class="voce-testa" data-voce="${e(v.uid)}" data-k="voce:${e(v.uid)}" aria-expanded="${aperta ? 'true' : 'false'}" aria-controls="${id}">${pallino(v)}<span class="cosa">${e(v.testo === '·main' ? T.figlio.mainChat : v.testo)}</span><span class="sotto"><span class="st c-${k}">${e(testo)}</span>${da ? `<span class="num">${T.coda.open(da)}</span>` : ''}${scadenza(v, ora)}${vecchioSu(v)}${lavora}</span></button>
     <div class="dettaglio" id="${id}"${aperta ? '' : ' hidden'}>${domanda(v, 'voce', esiti, bot, verso)}${v.chi ? `<div class="muto">${e(v.chi)}</div>` : ''}<button type="button" class="collega"${verso.azione}>${e(verso.dice)} ›</button></div></li>`
 }
 
@@ -1735,7 +1735,7 @@ export function codaInBreve(q, ora) {
   const prime = c.decidi.map((uid) => perUid.get(uid)).filter(Boolean)
   const numero = (n, nome, k) => `<span class="c-${k}${n ? ' vivo' : ''}"><b class="num">${n}</b> ${nome}</span>`
   return `${apre}<p class="breve-numeri">${numero(c.oggi, T.coda.today, 'p0')}<span class="muto" aria-hidden="true">·</span>${numero(c.aspettano, T.coda.toDecide, 'aspetta')}<span class="muto" aria-hidden="true">·</span>${numero(c.inCorso, T.stato.inProgress, 'lavoro')}</p>
-    ${prime.length ? `<ol class="breve">${prime.map((v) => `<li>${pallino(v)}<span class="cosa taglia">${v.progetto ? `<span class="prog">${e(v.progetto)}</span> ` : ''}${e(v.testo)}</span>${scadenza(v, ora)}</li>`).join('')}</ol>` : `<p class="muto breve-niente">${T.coda.briefNothing}</p>`}
+    ${prime.length ? `<ol class="breve">${prime.map((v) => `<li>${pallino(v)}<span class="cosa taglia">${v.progetto ? `<span class="prog">${e(v.progetto)}</span> ` : ''}${e(v.testo === '·main' ? T.figlio.mainChat : v.testo)}</span>${scadenza(v, ora)}</li>`).join('')}</ol>` : `<p class="muto breve-niente">${T.coda.briefNothing}</p>`}
     <button type="button" class="tasto apri-coda"${azVista('coda')}>${T.coda.openQueue}</button></section>`
 }
 
@@ -1743,7 +1743,8 @@ export function codaInBreve(q, ora) {
 const titoloPulito = (q, b, item) => {
   const v = q.coda.voci.find((x) => x.bot === b.nome && x.numero === item.numero)
   // Con la coda di tutti la corsia è il bot, e il progetto sta già nel testo.
-  return v ? (q.coda.diTutti ? v.testo : `${v.progetto ? v.progetto + ' · ' : ''}${v.testo}`) : item.titolo
+  const testo = v && v.testo === '·main' ? T.figlio.mainChat : v?.testo
+  return v ? (q.coda.diTutti ? testo : `${v.progetto ? v.progetto + ' · ' : ''}${testo}`) : item.titolo
 }
 
 /** Su cosa gira un bot: il tipo di agente lo dice Orca; modello e sforzo solo la sua sessione nel file di stato. */
