@@ -781,7 +781,9 @@ export function flusso(q, ora) {
   const diBot = (b) => {
     const consegne = b.item.flatMap((i) => i.consegne)
     const conWorker = diOggi.filter((m) => (m.da.nome === b.nome && m.a.ruolo === 'worker') || (m.a.nome === b.nome && m.da.ruolo === 'worker'))
-    const vivi = b.worker.filter((w) => w.agenti.length)
+    // Un ramo per chat o worker ancora acceso, non una scheda per worktree: la prima riga finita non copre chi corre.
+    const STATO_RAMO = { lavoro: 'al lavoro', aspetta: 'aspetta te', errore: 'errore' }
+    const rami = (b.figli || []).filter((f) => !f.vecchio && f.tipo !== 'sub' && STATO_RAMO[f.stato])
     const conLead = lead && b !== lead ? tra(b.nome, lead.nome) : []
     return {
       nome: b.nome,
@@ -802,8 +804,8 @@ export function flusso(q, ora) {
       consegne: consegne.length,
       inCorso: consegne.filter((x) => x.stato === 'working').length,
       msgWorker: conWorker.length,
-      worker: vivi.map((w) => ({ nome: w.nome, stato: w.agenti[0].stato, da: w.agenti[0].da, su: suCosaInfo({ agente: NOME_PROGRAMMA[w.agenti[0].tipo] || w.agenti[0].tipo || '', modello: w.agenti[0].modello || '', sforzo: w.agenti[0].sforzo || '' }, q), pr: w.pr ? { numero: w.pr.numero, controlli: controlli(w.pr) } : null, apri: { percorso: w.percorso, terminale: w.agenti[0].terminale, ...(w.server ? { server: w.server } : {}) } })),
-      fermi: b.worker.length - vivi.length
+      worker: rami.map((f) => ({ nome: f.nome, stato: STATO_RAMO[f.stato], da: f.da, su: suCosaInfo({ agente: f.agente, modello: f.modello || '', sforzo: f.sforzo || '' }, q), pr: null, apri: f.apri || { percorso: null, terminale: null } })),
+      fermi: b.worker.filter((w) => !w.agenti.length).length
     }
   }
   const pr = q.schede.filter((s) => s.pr)

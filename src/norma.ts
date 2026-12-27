@@ -654,6 +654,16 @@ export function risultatoDaLeggere(g: Grezzo): boolean {
   return status === 'done' || (act as Grezzo).clearable === true
 }
 
+/**
+ * La chat del bot che ha avviato l'agente, da `activity.childOf`
+ * (`structured-agent-session-<uuid>:`). È `orca_session_id:<uuid>`, come l'address della chat. Null: non è un figlio.
+ */
+function padreSessione(g: Grezzo): string | null {
+  const figlio = g?.activity && typeof g.activity === 'object' ? (g.activity as Grezzo).childOf : ''
+  const id = /structured-agent-session-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(String(figlio ?? ''))?.[1]
+  return id ? `orca_session_id:${id.toLowerCase()}` : null
+}
+
 /** Una scheda senza bot proprio (una sotto-sessione) prende il bot del worktree padre, se Orca lo dice. */
 function botDelPadre(w: Grezzo, perId: Map<string, Grezzo>): string | null {
   const id = String(w?.parentWorktreeId ?? '')
@@ -691,6 +701,7 @@ export function normaSchede(worktrees: Grezzo[], casa = '', modelli?: ModelliWor
         : null,
       agenti: (w.agents ?? []).map((g: Grezzo) => {
         const m = modelloDiAgente(g, w, modelli)
+        const padre = padreSessione(g)
         return {
           tipo: String(g.agentType ?? ''),
           stato: statoAgente(g.state),
@@ -700,6 +711,8 @@ export function normaSchede(worktrees: Grezzo[], casa = '', modelli?: ModelliWor
           da: ms(g.stateStartedAt),
           worker: Boolean(g.taskTitle),
           terminale: typeof g.address === 'string' ? g.address : null,
+          // La chat del bot che l'ha mandato, anche se il worktree non nomina il bot (un altro repo).
+          ...(padre ? { padre } : {}),
           // Fatto, e il risultato non è ancora stato aperto: non è «aspetta te».
           ...(risultatoDaLeggere(g) ? { daLeggere: true as const } : {}),
           ...suCosaGira(m)
@@ -858,6 +871,9 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
     const diQui = (s: Scheda): boolean => (s.server ?? '') === (server ? (server.via ?? false) : '')
     const suo = (s: Scheda, i: number): boolean => diQui(s) && (s.bot === nome || spaziId.has(idScheda[i]) || spaziNome.has(s.nome))
     const casaBot = schede.find((s) => diQui(s) && s.progetto === 'Bots' && (s.bot === nome || s.nome === nome))
+    const idHome = new Set((casaBot?.agenti ?? []).map((a) => a.terminale?.toLowerCase()).filter((t): t is string => Boolean(t)))
+    // Un worker su un altro repo non porta il nome del bot: si aggancia alla chat che l'ha mandato.
+    const delPadre = (s: Scheda): boolean => !s.bot && s.agenti.some((a) => a.padre && idHome.has(a.padre.toLowerCase()))
     const sessione = casaBot?.agenti[0]
     const chatHome = chat.find((c) => c?.home === true && c.id)
     // Le chat di gruppo in cui sta: il titolo è quello del gruppo, uguale per i suoi membri.
@@ -883,7 +899,7 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
         ultimaRichiesta: primaRiga(c.lastAsked, 130, casa).replace(/\*\*/g, '')
       })),
       item,
-      worker: schede.filter((s, i) => s.progetto !== 'Bots' && suo(s, i)),
+      worker: schede.filter((s, i) => s.progetto !== 'Bots' && (suo(s, i) || (diQui(s) && delPadre(s)))),
       automazioni: automazioni.filter((a) => a.botId === b.id),
       ...(server ? { server } : {})
     }
@@ -968,20 +984,50 @@ const STATO_FIGLIO: Record<string, Figlio['stato']> = { 'al lavoro': 'lavoro', '
  * list` e `worktree ps`; quelli con un compito sono worker di orchestrazione, e `orchestration worker-list`
  * dice se la consegna è fallita o riuscita) e i sub-agenti di Claude Code delle sue sessioni (dal Motore).
  */
-export function figliDi(bot: Bot, progetti: Progetto[], operai: Operaio[] = []): { figli: Figlio[]; subConclusi: number | null } {
+export function figliDi(bot: Bot, progetti: Progetto[], operai: Operaio[] = [], schede: Scheda[] = []): { figli: Figlio[]; subConclusi: number | null } {
   const perTerminale = new Map(operai.map((o) => [o.terminale, o]))
   const figli: Figlio[] = []
-  for (const s of bot.worker) {
+  const stesso = (s: Scheda): boolean => (s.server ?? '') === (bot.server?.via ?? '')
+  const statoDi = (g: Scheda['agenti'][number]): Figlio['stato'] => {
+    const consegna = g.terminale ? perTerminale.get(g.terminale) : undefined
+    const suo = STATO_FIGLIO[g.stato] ?? 'fermo'
+    // La consegna dice com'è andata: fallita vale sempre; riuscita, o in attesa di una risposta, vale finché
+    // l'agente nel terminale non si è rimesso al lavoro. Altrimenti vale lo stato dell'agente.
+    if (consegna?.stato === 'errore') return 'errore'
+    if (consegna?.stato === 'finito' && suo !== 'lavoro' && suo !== 'aspetta') return 'finito'
+    if (consegna?.stato === 'aspetta' && suo !== 'lavoro') return 'aspetta'
+    return suo
+  }
+  const attivo = (s: Figlio['stato']): boolean => s === 'lavoro' || s === 'aspetta' || s === 'errore'
+  const visti = new Set<string>()
+  const metti = (f: Figlio) => {
+    if (visti.has(f.chiave) || !attivo(f.stato)) return
+    visti.add(f.chiave)
+    figli.push(f)
+  }
+  const home = schede.filter((s) => stesso(s) && s.progetto === 'Bots' && (s.bot === bot.nome || s.nome === bot.nome))
+  // I worker ancora accesi, in qualunque cartella (anche un repo che il worktree non assegna al bot), e le altre
+  // chat del bot che stanno ancora parlando. Una chat o un worker già finiti non contano: non coprono chi corre.
+  for (const s of [...home, ...bot.worker.filter(stesso)]) {
+    const inCasa = s.progetto === 'Bots'
     s.agenti.forEach((g, i) => {
-      const consegna = g.terminale ? perTerminale.get(g.terminale) : undefined
-      const suo = STATO_FIGLIO[g.stato] ?? 'fermo'
-      // La consegna dice com'è andata: fallita vale sempre; riuscita, o in attesa di una risposta, vale finché
-      // l'agente nel terminale non si è rimesso al lavoro. Altrimenti vale lo stato dell'agente.
-      let stato = suo
-      if (consegna?.stato === 'errore') stato = 'errore'
-      else if (consegna?.stato === 'finito' && suo !== 'lavoro' && suo !== 'aspetta') stato = 'finito'
-      else if (consegna?.stato === 'aspetta' && suo !== 'lavoro') stato = 'aspetta'
-      figli.push({ chiave: `t:${g.terminale ?? `${s.percorso}#${i}`}`, nome: corto(g.titolo || s.nome, 60), tipo: g.worker || consegna ? 'worker' : 'agente', stato, agente: nomeAgente(g.tipo), ...suCosaGira(g), da: g.da, apri: { percorso: s.percorso, terminale: g.terminale, ...(s.server ? { server: s.server } : {}) } })
+      const stato = statoDi(g)
+      const chiave = `t:${(g.terminale ?? `${s.percorso}#${i}`).toLowerCase()}`
+      const base = { chiave, nome: corto(g.titolo || s.nome, 60), agente: nomeAgente(g.tipo), ...suCosaGira(g), da: g.da, apri: { percorso: s.percorso, terminale: g.terminale, ...(s.server ? { server: s.server } : {}) } }
+      if (g.worker) {
+        metti({ ...base, tipo: 'worker', stato })
+        return
+      }
+      if (!inCasa) {
+        metti({ ...base, tipo: 'agente', stato })
+        return
+      }
+      const figliVivi = bot.worker.filter(stesso).flatMap((w) => w.agenti).filter((a) => a.padre && g.terminale && a.padre.toLowerCase() === g.terminale.toLowerCase() && attivo(statoDi(a)))
+      if (attivo(stato)) metti({ ...base, tipo: 'agente', stato })
+      else if (figliVivi.length) {
+        const da = figliVivi.reduce<number | null>((m, a) => (a.da !== null && (m === null || a.da < m) ? a.da : m), null)
+        metti({ ...base, tipo: 'agente', stato: 'lavoro', da: da ?? g.da })
+      }
     })
   }
   // Le sessioni del bot, come le vede il Motore: ogni sub-agente al lavoro è un figlio.
@@ -1615,7 +1661,37 @@ export function componiCoda(bot: Bot[], progetti: Progetto[], o: Opzioni = opzio
         ...(b.server ? { server: b.server } : {})
       }
     })
-    .sort((x, y) => x.priorita - y.priorita || (PESO_CODA[x.stato] ?? 3) - (PESO_CODA[y.stato] ?? 3) || senzaFine(x.scadenza) - senzaFine(y.scadenza) || x.numero - y.numero)
+  // Una chat del bot ancora aperta (sta parlando, o ha ancora un worker acceso) è un «non finito» in coda.
+  // I worker no: il loro item, se c'è, è già una voce. Una chat sola non entra due volte.
+  const gia = new Set(voci.map((v) => v.uid))
+  for (const b of di) {
+    for (const f of b.figli ?? []) {
+      if (f.tipo !== 'agente' || (f.stato !== 'lavoro' && f.stato !== 'aspetta' && f.stato !== 'errore')) continue
+      const uid = diTutti ? `${b.id}:${f.chiave}` : f.chiave
+      if (gia.has(uid)) continue
+      gia.add(uid)
+      voci.push({
+        uid,
+        numero: 0,
+        titolo: f.nome,
+        stato: 'in_progress',
+        domanda: null,
+        da: f.da,
+        chi: '',
+        priorita: 3 as TitoloLetto['priorita'],
+        conPallino: false,
+        progetto: diTutti ? b.nome : '',
+        testo: f.nome,
+        scadenza: null,
+        conOra: false,
+        nato: f.da,
+        oggi: false,
+        bot: b.nome,
+        ...(b.server ? { server: b.server } : {})
+      })
+    }
+  }
+  voci.sort((x, y) => x.priorita - y.priorita || (PESO_CODA[x.stato] ?? 3) - (PESO_CODA[y.stato] ?? 3) || senzaFine(x.scadenza) - senzaFine(y.scadenza) || x.numero - y.numero)
   const daDecidere = voci.filter((v) => v.stato === 'needs_you')
   const decidi = [...daDecidere]
     .sort((x, y) => x.priorita - y.priorita || senzaFine(x.scadenza) - senzaFine(y.scadenza) || senzaFine(x.nato) - senzaFine(y.nato) || x.numero - y.numero)
@@ -1820,7 +1896,16 @@ export function componi(x: Ingressi): Quadro {
     }))
   }
   // Gli agenti che ogni bot ha avviato: worker, agenti nei suoi spazi di lavoro, sub-agenti delle sue sessioni.
-  bot = bot.map((b) => ({ ...b, ...figliDi(b, progetti, cli?.operai ?? []), ...daLeggereDi(b, cli?.schede ?? []) }))
+  bot = bot.map((b) => {
+    const nati = figliDi(b, progetti, cli?.operai ?? [], cli?.schede ?? [])
+    // La chat del bot è al lavoro finché parla lei, o finché un worker che ha mandato non ha finito.
+    const vivo = !b.inPausa && nati.figli.some((f) => f.stato === 'lavoro' || f.stato === 'aspetta')
+    const daVivo = nati.figli.find((f) => f.tipo === 'agente' && (f.stato === 'lavoro' || f.stato === 'aspetta')) ?? nati.figli.find((f) => f.stato === 'lavoro' || f.stato === 'aspetta')
+    const sessione = vivo
+      ? { stato: 'al lavoro', da: daVivo?.da ?? b.sessione?.da ?? null, percorso: b.sessione?.percorso || b.casaPercorso || '', terminale: b.sessione?.terminale ?? daVivo?.apri?.terminale ?? null }
+      : b.sessione
+    return { ...b, ...nati, sessione, ...daLeggereDi(b, cli?.schede ?? []) }
+  })
   const automazioni = cli?.automazioni ?? (x.api.automazioni ? normaAutomazioni(x.api.automazioni) : [])
 
   const attese: Attesa[] = []

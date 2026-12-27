@@ -10,6 +10,11 @@ export type AgenteScheda = {
   da: number | null
   worker: boolean
   terminale: string | null
+  /**
+   * La sessione del bot che ha avviato questo agente (`orca_session_id:…`), da `activity.childOf`.
+   * Assente: non è un figlio di una chat, o Orca non lo dice.
+   */
+  padre?: string
   /** Finito, e il risultato non è ancora stato aperto. Non è «aspetta te». Assente: no. */
   daLeggere?: true
   /** Il modello, com'è in `orchestration worker-list` (`claude-opus-5-5`). Assente: non si sa. */

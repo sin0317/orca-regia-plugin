@@ -120,7 +120,14 @@ export function mascotteOrca(
 ): readonly string[] {
   if (platform === 'win32') {
     const installate = [env.LOCALAPPDATA && `${env.LOCALAPPDATA}\\Programs\\orca`, env.ProgramFiles && `${env.ProgramFiles}\\orca`, env['ProgramFiles(x86)'] && `${env['ProgramFiles(x86)']}\\orca`]
-    const radici = [risorse, eseguibile ? win32.join(win32.dirname(eseguibile), 'resources') : '', ...installate.map((x) => x && `${x}\\resources`)].filter((x): x is string => Boolean(x))
+    // La CLI nel PATH (`…\Orca\resources\bin`) è l'Orca installata fuori da Program Files: le mascotte stanno lì accanto.
+    const dalPath = String(env.PATH ?? env.Path ?? '')
+      .split(';')
+      .map((d) => d.trim().replace(/[\\/]+$/, ''))
+      .filter((d) => /[\\/]resources[\\/]bin$/i.test(d))
+      .map((d) => d.replace(/[\\/]bin$/i, ''))
+    const accanto = eseguibile && /[\\/]orca\.exe$/i.test(eseguibile) ? win32.join(win32.dirname(eseguibile), 'resources') : ''
+    const radici = [risorse, accanto, ...dalPath, ...installate.map((x) => x && `${x}\\resources`)].filter((x): x is string => Boolean(x))
     return [...new Set(radici.map((r) => `${r}\\app.asar.unpacked\\out\\renderer\\assets`))]
   }
   return ['/Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/renderer/assets']
