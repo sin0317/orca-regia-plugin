@@ -173,6 +173,11 @@ export type Bot = {
    * chi lavora, chi ha finito. Vuoto: nessuno (o non si sa: senza CLI restano solo i sub-agenti).
    */
   figli?: Figlio[]
+  /**
+   * Le chat del bot che stanno ancora parlando, una per chat: la Home (chiave `home:<id>`, nome `·main`) e le
+   * altre. La Home non si disegna come ramo sotto il bot: è la card del bot. La coda le conta tutte.
+   */
+  chatVive?: Figlio[]
   /** Quanti sub-agenti delle sue sessioni hanno già finito. Null: non si sa. */
   subConclusi?: number | null
   /**

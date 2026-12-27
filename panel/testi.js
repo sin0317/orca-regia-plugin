@@ -125,6 +125,7 @@ const TESTI = {
     clearFilter: ' (click to clear the filter)',
     ofWorking: (n, di) => `${n} of ${di} working now`,
     working: 'working',
+    unread: 'unread',
     waiting: 'waiting',
     errors: 'errors',
     areWaiting: (x) => `${x} waiting on you`,

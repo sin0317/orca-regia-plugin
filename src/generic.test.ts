@@ -2320,8 +2320,9 @@ test('a live main chat and every running worker stay under the bot, even on anot
   ] }, chat: { chats: [] }, lavori: { workspaces: [] } } }
   const q = componi({ adesso: NOW, cli: { parte: normaCli({ bots, perBot, schede, automazioni: [], posta: [] }, HOME), quando: NOW, errore: null }, motore: { parte: null, errore: null }, motoreSpento: true, api: { workspaces: null }, botInArrivo: [], casa: HOME, opzioni: NEUTRE })
   const b = q.bot[0]
-  assert.deepEqual(b.figli?.map((f) => f.nome).sort(), ['open the window', 'review the badge', '·main'])
-  assert.equal(b.figli?.filter((f) => f.chiave.startsWith('home:')).length, 1)
+  // The main chat is the bot's own card, not a branch under it; only the running workers are drawn.
+  assert.deepEqual(b.figli?.map((f) => f.nome).sort(), ['open the window', 'review the badge'])
+  assert.equal(b.figli?.filter((f) => f.chiave.startsWith('home:')).length, 0)
   assert.ok(!b.figli?.some((f) => f.nome === 'Dev' || f.nome === 'keep it working'))
   assert.ok(b.figli?.every((f) => f.stato === 'lavoro'))
   assert.equal(b.figli?.find((f) => f.nome === 'review the badge')?.da, NOW - 5 * 60_000)
@@ -2330,15 +2331,14 @@ test('a live main chat and every running worker stay under the bot, even on anot
   assert.equal(agenti.filter((a) => a.bot && a.nome === 'Dev' && a.stato === 'al lavoro').length, 1)
   assert.deepEqual(agenti.filter((a) => a.stato === 'al lavoro' && !a.bot).map((a) => a.nome).sort(), ['open the window', 'review the badge'])
   assert.equal(q.conteggi.lavoro, 3)
-  assert.equal(q.coda.voci.length, 4)
+  assert.equal(q.coda.voci.length, 3)
   assert.equal(q.coda.voci.find((v) => v.titolo === 'keep it working')?.stato, 'open')
-  assert.equal(q.coda.inCorso, 3)
-  assert.deepEqual(q.coda.voci.filter((v) => v.numero === 0).map((v) => v.titolo), ['·main'])
+  assert.equal(q.coda.inCorso, 2)
+  assert.deepEqual(q.coda.voci.filter((v) => v.numero === 0).map((v) => v.titolo), [])
   const V = await import('../panel/viste.js')
-  const { T } = await import('../panel/testi.js')
   const nodo = V.flusso(q, NOW).bot.find((x) => x.nome === 'Dev')
   assert.equal(nodo.worker.length, nodo.figli.length)
-  assert.deepEqual(nodo.worker.map((w) => w.nome).sort(), ['open the window', 'review the badge', T.figlio.mainChat].sort())
+  assert.deepEqual(nodo.worker.map((w) => w.nome).sort(), ['open the window', 'review the badge'])
   assert.ok(nodo.worker.every((w) => w.stato === 'al lavoro'))
 })
 
@@ -2362,9 +2362,11 @@ test('two live chats of the same bot are two unfinished rows, named from bot cha
   ] } } }
   const q = componi({ adesso: NOW, cli: { parte: normaCli({ bots, perBot, schede, automazioni: [], posta: [] }, HOME), quando: NOW, errore: null }, motore: { parte: null, errore: null }, motoreSpento: true, api: { workspaces: null }, botInArrivo: [], casa: HOME, opzioni: NEUTRE })
   const b = q.bot[0]
-  assert.deepEqual(b.figli?.map((f) => f.nome).sort(), ['·main', '秘书: 待办'].sort())
+  // The main chat is the bot's own card: only the other live chat is drawn as a branch under it.
+  assert.deepEqual(b.figli?.map((f) => f.nome).sort(), ['秘书: 待办'])
   assert.ok(b.figli?.every((f) => f.stato === 'lavoro'))
   assert.ok(!b.figli?.some((f) => f.nome === 'Dev' || f.nome === '旧聊天'))
+  assert.deepEqual(b.chatVive?.map((f) => f.nome).sort(), ['·main', '秘书: 待办'].sort())
   // The Office keeps one avatar for the bot, counted working once.
   const agenti = q.progetti.flatMap((p) => p.agenti)
   assert.equal(agenti.filter((a) => a.bot && a.nome === 'Dev').length, 1)
@@ -2376,9 +2378,9 @@ test('two live chats of the same bot are two unfinished rows, named from bot cha
   const V = await import('../panel/viste.js')
   const { T } = await import('../panel/testi.js')
   const nodo = V.flusso(q, NOW).bot.find((x) => x.nome === 'Dev')
-  assert.equal(nodo.worker.length, 2)
-  assert.deepEqual(nodo.worker.map((w) => w.nome).sort(), [T.figlio.mainChat, '秘书: 待办'].sort())
-  assert.equal(nodo.figli.length, 2)
+  assert.equal(nodo.worker.length, 1)
+  assert.deepEqual(nodo.worker.map((w) => w.nome), ['秘书: 待办'])
+  assert.equal(nodo.figli.length, 1)
   const html = V.coda(q, NOW)
   assert.ok(html.includes(T.figlio.mainChat) && html.includes('秘书: 待办'))
   assert.ok(!html.includes('旧聊天'))
@@ -3436,6 +3438,27 @@ test('a finished unread result is to read, not amber waiting, and a sub-session 
   const barra = voceBarra(q)
   assert.equal(barra.text.includes('to read'), true)
   assert.equal(q.conteggi.aspettano, quadro().conteggi.aspettano)
+})
+
+test('the tabellone always shows the unread count beside working, opens the to-read list, and reads zero when nothing is unread', async () => {
+  const V = await import('../panel/viste.js')
+  const { T } = await import('../panel/testi.js')
+  const { ZH } = await import('../panel/testi.zh.js')
+  const q = quadro()
+  const vuoto = V.tabellone(q, {})
+  assert.ok(vuoto.includes('data-tab="leggi"'))
+  assert.ok(/data-conta="leggi">0</.test(vuoto))
+  assert.ok(vuoto.includes('class="tab-n c-leggi zero"'))
+  assert.ok(vuoto.includes(`<span>${T.tabellone.unread}</span>`))
+  assert.equal(ZH.tabellone.unread, '未读')
+  // Right next to the big working number, before the providers and the other states.
+  assert.ok(vuoto.indexOf('data-tab="lavoro"') < vuoto.indexOf('data-tab="leggi"') && vuoto.indexOf('data-tab="leggi"') < vuoto.indexOf('tab-forn'))
+  const con = quadro()
+  con.bot[0].daLeggere = [{ nome: 'the answer', apri: { percorso: HOME + '/notes', terminale: 't-done', leggi: true } }]
+  const uno = V.tabellone(con, {})
+  assert.ok(/data-conta="leggi">1</.test(uno))
+  const aperto = V.tabellone(con, { aperto: 'leggi' })
+  assert.ok(aperto.includes('class="tab-chi c-leggi"') && aperto.includes('the answer'))
 })
 
 test('opening a to-read result marks that worktree read and does not message the bot', async () => {

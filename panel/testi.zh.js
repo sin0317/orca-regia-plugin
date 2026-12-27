@@ -126,6 +126,7 @@ export const ZH = {
     clearFilter: '（点击清除筛选）',
     ofWorking: (n, di) => `${di}中 ${n} 个正在工作`,
     working: '工作中',
+    unread: '未读',
     waiting: '等待中',
     errors: '出错',
     areWaiting: (x) => `${x}在等你`,

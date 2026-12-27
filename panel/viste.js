@@ -417,11 +417,12 @@ export function tabellone(q, vista = {}) {
   const inOffice = vista.vista === 'ufficio'
   const voci = [
     { chiave: 'lavoro', lista: g.lavoro, classe: 'c-lavoro primo', stato: 'al lavoro', fornitore: '', dice: T.tabellone.ofWorking(g.lavoro.length, plurale(g.tutti.length, ...T.n.agent)), dentro: `<span>${T.tabellone.working}</span>` },
+    // Il numero dei risultati da leggere sta sempre accanto a «lavorano», anche a zero; acceso apre l'elenco.
+    { chiave: 'leggi', lista: g.letture, classe: 'c-leggi', stato: 'da-leggere', fornitore: '', dice: T.tabellone.areToRead(plurale(g.letture.length, ...T.n.resultIs)), dentro: `<span>${T.tabellone.unread}</span>`, leggi: true },
     ...g.fornitori.filter((f) => f.lavoro.length).map((f) => ({ chiave: f.id, lista: f.lavoro, classe: 'c-lavoro forn', stato: 'al lavoro', fornitore: f.id, dice: T.tabellone.ofWorking(f.lavoro.length, plurale(f.agenti, ...T.n.providerAgent(f.cli))), prima: marchio(f.id, { vivo: true, loghi, dice: f.cli }) })),
     { chiave: 'aspettano', lista: g.aspettano, classe: 'c-aspetta', stato: 'aspetta te', fornitore: '', dice: T.tabellone.areWaiting(plurale(g.aspettano.length, ...T.n.agentIs)), dentro: `<span>${T.tabellone.waiting}</span>` },
     { chiave: 'errori', lista: g.errori, classe: 'c-errore', stato: 'errore', fornitore: '', dice: T.tabellone.inError(plurale(g.errori.length, ...T.n.agent)), dentro: `<span>${T.tabellone.errors}</span>` }
   ]
-  if (g.letture.length) voci.push({ chiave: 'leggi', lista: g.letture, classe: 'c-leggi', stato: 'da-leggere', fornitore: '', dice: T.tabellone.areToRead(plurale(g.letture.length, ...T.n.resultIs)), dentro: `<span>${T.stato.toRead}</span>`, leggi: true })
   const pieni = CTX.voci(g)
   voci.push(...pieni)
   const aperta = voci.find((v) => v.chiave === vista.aperto && v.lista.length) || null
@@ -431,7 +432,8 @@ export function tabellone(q, vista = {}) {
     return `<button type="button" class="tab-n ${v.classe}${n ? '' : ' zero'}${filtrato(v) ? ' filtra' : ''}" data-tab="${v.chiave}" data-k="tab:${v.chiave}" aria-label="${e(v.dice)}" aria-expanded="${aperta === v}"${n ? ' aria-controls="tab-chi"' : ' disabled'}>${v.prima || ''}<b class="num" data-conta="${v.chiave}">${n}</b>${v.dentro || ''}</button>`
   }
   const [totale, ...altre] = voci
-  const fornitori = altre.filter((v) => v.fornitore), stati = altre.filter((v) => !v.fornitore && !v.ctx)
+  const leggi = altre.find((v) => v.chiave === 'leggi')
+  const fornitori = altre.filter((v) => v.fornitore), stati = altre.filter((v) => !v.fornitore && !v.ctx && v !== leggi)
   // «N in sandbox», accanto agli altri conteggi, solo quando qualcuno c'è; e «N blocked» quando la sandbox
   // ha fermato qualcosa. Tutti e due aprono la prova.
   const sbx = inSandbox(q), n = sbx.vive.length, pv = provaInVista(sbx.vive)
@@ -439,7 +441,7 @@ export function tabellone(q, vista = {}) {
   const sandbox = n
     ? `<span class="tab-sbx"><button type="button" class="tab-n c-menta sbx" data-prova="${e(pv.id)}" data-k="tab:sandbox" aria-pressed="${aperto}" aria-label="${e(T.sandbox.tabAria(plurale(n, ...T.n.agentIs)))}">${lucchetto()}<b class="num">${n}</b><span>${T.sandbox.inSandbox}</span></button>${sbx.bloccati ? `<button type="button" class="tab-n c-errore blk" data-prova="${e(pv.id)}" data-blocchi="*" data-k="tab:blocked" aria-label="${e(T.sandbox.blockedAria(plurale(sbx.bloccati, ...T.sandbox.attempt)))}"><b class="num">${sbx.bloccati}</b><span>${T.sandbox.blocked}</span></button>` : ''}</span>`
     : ''
-  return `<div class="tab-riga${n ? ' con-sbx' : ''}">${tasto(totale)}<span class="tab-forn">${fornitori.map(tasto).join('')}</span><span class="tab-altri">${stati.map(tasto).join('')}</span>${sandbox}</div>${pieni.length ? CTX.riga(pieni.map(tasto)) : ''}${aperta ? (aperta.leggi ? elencoLetture(aperta.lista) : aperta.ctx ? CTX.elenco(q, aperta, QUANTI_IN_ELENCO) : elencoTabellone(q, aperta, filtrato(aperta))) : ''}`
+  return `<div class="tab-riga${n ? ' con-sbx' : ''}">${tasto(totale)}${tasto(leggi)}<span class="tab-forn">${fornitori.map(tasto).join('')}</span><span class="tab-altri">${stati.map(tasto).join('')}</span>${sandbox}</div>${pieni.length ? CTX.riga(pieni.map(tasto)) : ''}${aperta ? (aperta.leggi ? elencoLetture(aperta.lista) : aperta.ctx ? CTX.elenco(q, aperta, QUANTI_IN_ELENCO) : elencoTabellone(q, aperta, filtrato(aperta))) : ''}`
 }
 function elencoLetture(lista) {
   const riga = (x) => `<li><button type="button" class="chi-r c-leggi" data-k="chi:leggi:${e(x.bot)}:${e(x.nome)}"${apri(x.apri)} title="${e(T.tabellone.openResult)}"><span class="chi-nome taglia">${e(x.bot)}</span><span class="chi-fa taglia">${e(x.nome)}</span><span class="c-leggi vivo">${e(T.stato.toRead)}</span></button></li>`
@@ -783,7 +785,7 @@ export function flusso(q, ora) {
     const conWorker = diOggi.filter((m) => (m.da.nome === b.nome && m.a.ruolo === 'worker') || (m.a.nome === b.nome && m.da.ruolo === 'worker'))
     // Un ramo per chat o worker ancora acceso, non una scheda per worktree: la prima riga finita non copre chi corre.
     const STATO_RAMO = { lavoro: 'al lavoro', aspetta: 'aspetta te', errore: 'errore' }
-    const rami = (b.figli || []).filter((f) => !f.vecchio && f.tipo !== 'sub' && STATO_RAMO[f.stato]).map((f) => (f.chiave.startsWith('home:') ? { ...f, nome: T.figlio.mainChat } : f))
+    const rami = (b.figli || []).filter((f) => !f.vecchio && f.tipo !== 'sub' && STATO_RAMO[f.stato])
     const conLead = lead && b !== lead ? tra(b.nome, lead.nome) : []
     return {
       nome: b.nome,
