@@ -2396,12 +2396,21 @@ test('two live chats of the same bot are two unfinished rows, named from bot cha
     ] }
   ], automazioni: [], posta: [] }, HOME)
   const q1 = componi({ adesso: NOW, cli: { parte: solo, quando: NOW, errore: null }, motore: { parte: null, errore: null }, motoreSpento: true, api: { workspaces: null }, botInArrivo: [], casa: HOME, opzioni: NEUTRE })
-  assert.equal(V.diagramma(q1, NOW, {}).includes('class="figli-n'), false)
-  // One live chat shows no number, but the bot card is still lit (working).
+  // One live chat shows 1 on the corner, and the bot card is lit (working).
+  const svgUno = V.diagramma(q1, NOW, {})
+  assert.ok(svgUno.includes('class="figli-n c-lavoro"') && svgUno.includes('>1</text>'))
   const uno = V.flusso(q1, NOW).bot.find((x) => x.nome === 'Dev')
   assert.equal(uno.chat.attivi, 1)
   assert.equal(uno.stato[0], 'lavoro')
   assert.equal(q1.conteggi.lavoro, 1)
+  // With no live chat and no worker the corner is empty and nothing is lit.
+  const spento = normaCli({ bots, perBot: { [id]: { item: { items: [] }, lavori: { workspaces: [] }, chat: { chats: [] } } }, schede: [
+    { workspaceKind: 'folder', worktreeId: 'folder:home', repo: 'Bots', displayName: 'Dev', path: HOME + '/.orca/bots/dev', bot: 'Dev', agents: [
+      { address: `orca_session_id:${HOME_CHAT}`, state: 'done', agentType: 'codebuddy', conversationName: 'Dev', stateStartedAt: NOW - 60_000 }
+    ] }
+  ], automazioni: [], posta: [] }, HOME)
+  const q0 = componi({ adesso: NOW, cli: { parte: spento, quando: NOW, errore: null }, motore: { parte: null, errore: null }, motoreSpento: true, api: { workspaces: null }, botInArrivo: [], casa: HOME, opzioni: NEUTRE })
+  assert.equal(V.diagramma(q0, NOW, {}).includes('class="figli-n'), false)
   const html = V.coda(q, NOW)
   assert.ok(html.includes(T.figlio.mainChat) && html.includes('秘书: 待办'))
   assert.ok(!html.includes('旧聊天'))

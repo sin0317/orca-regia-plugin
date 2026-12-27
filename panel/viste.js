@@ -999,7 +999,7 @@ function figliSvg({ lista = [], usciti = [], nati = [], spenti = [], max = 5, ch
   // Il numero sull'angolo sono le chat del bot che stanno parlando, non i worker sotto: una sola non si scrive.
   const vive = chat ? chat.attivi : 0
   const lb = String(vive).length * 5.6 + 8
-  const bollo = vive > 1 ? `<g class="figli-n c-${chat.peggiore}"${info(T.figlio.chatsRunning(vive, padre.nome), chat.parole)} aria-hidden="true"><rect x="${sinistra - 3}" y="${sopra - 6}" width="${lb}" height="12"/><text x="${sinistra - 3 + lb / 2}" y="${sopra + 3.2}" text-anchor="middle">${vive}</text></g>` : ''
+  const bollo = vive > 0 ? `<g class="figli-n c-${chat.peggiore}"${info(T.figlio.chatsRunning(vive, padre.nome), chat.parole)} aria-hidden="true"><rect x="${sinistra - 3}" y="${sopra - 6}" width="${lb}" height="12"/><text x="${sinistra - 3 + lb / 2}" y="${sopra + 3.2}" text-anchor="middle">${vive}</text></g>` : ''
   if (!tutti.length) return { html: bollo, vivi: '', cassa: null }
   const mostrati = tutti.slice(0, tutti.length > max ? max - 1 : max), resto = tutti.length - mostrati.length
   const pip = (f, i) => {
@@ -1073,7 +1073,7 @@ function disegno(f, largo, vista = {}) {
   // I figli di un bot: quelli che ha adesso, più quelli appena spariti, che si dissolvono.
   const figliDi = (b) => {
     const usciti = (vista.usciti || []).filter((u) => u.bot === b.nome)
-    return b.figli.length || usciti.length || (b.chat && b.chat.attivi > 1) ? { lista: b.figli, usciti, nati: vista.nati || [], spenti: vista.spenti || [], max: largo ? 7 : 5, chat: b.chat } : null
+    return b.figli.length || usciti.length || (b.chat && b.chat.attivi > 0) ? { lista: b.figli, usciti, nati: vista.nati || [], spenti: vista.spenti || [], max: largo ? 7 : 5, chat: b.chat } : null
   }
   const dicePerFigli = (b) => (b.figli.length ? T.hover.startedAgents(plurale(b.figli.length, ...T.n.agent), contaFigli(b.figli).parole) : '')
   // I fili non hanno frecce: sono trattini che scorrono da chi passa il lavoro a chi lo riceve (il verso
@@ -1296,7 +1296,7 @@ function albero(f, largo, vista = {}) {
   const colonne = Math.max(1, m.colonne), lb = (W - 16 - (colonne - 1) * 10) / colonne
   const [xt, wt] = m.tu, yTuGiu = Y_TU + A.tu / 2
   const sfondo = [], sotto = [], accesi = [], tocchi = [], scritte = [], nodi = []
-  const figliDi = (b) => (b.figli && b.figli.length) || (b.chat && b.chat.attivi > 1) ? { lista: b.figli || [], usciti: [], nati: vista.nati || [], spenti: vista.spenti || [], max: 4, chat: b.chat } : null
+  const figliDi = (b) => (b.figli && b.figli.length) || (b.chat && b.chat.attivi > 0) ? { lista: b.figli || [], usciti: [], nati: vista.nati || [], spenti: vista.spenti || [], max: 4, chat: b.chat } : null
   // Un filo per i punti dove passa, nel verso in cui scorre. Acceso (vivo, aspetta) va nello strato in HTML, coi
   // trattini che scorrono e `n` che dà il passo; fermo resta tratteggiato nell'SVG dello strato. Nel disegno resta il
   // gemello invisibile che prende il mouse.
