@@ -240,11 +240,47 @@ const MASSIMO_SERVER_NEL_DEPOSITO = 32
 export type BotDiServer = { id: string; nome: string; avatar: string }
 
 const LATIN1 = new TextDecoder('latin1')
+/** Il nome della chiave nel `localStorage` di Orca, o '' se la voce non ha quella forma (origine, zero, nome). */
+export function nomeDellaChiave(v: Voce): string {
+  if (v.chiave.length > 300) return ''
+  return /^_[^\0]*\0\x01(.+)$/s.exec(LATIN1.decode(v.chiave))?.[1] ?? ''
+}
 /** Il nome della chiave, se la voce è l'elenco dei bot di un server abbinato; se no, vuoto. */
 function nomeDeiServer(v: Voce): string {
-  if (v.chiave.length > 300) return ''
-  const nome = /^_[^\0]*\0\x01(.+)$/s.exec(LATIN1.decode(v.chiave))?.[1] ?? ''
+  const nome = nomeDellaChiave(v)
   return nome.startsWith(CHIAVE_BOT_DEI_SERVER) ? nome : ''
+}
+/** Le voci del deposito con quella chiave, copiate: le altre non restano in memoria. */
+export const vociDiChiave = (voci: Voce[], chiave: string): Voce[] => voci.filter((v) => nomeDellaChiave(v) === chiave).map((v) => ({ chiave: v.chiave.slice(), valore: v.valore ? v.valore.slice() : null, ordine: v.ordine }))
+
+/** La chiave con cui Orca tiene i bot fissati in cima alla barra laterale (`{ keys: ["local/<id>"], folded }`). */
+export const CHIAVE_BOT_FISSATI = 'orca.botSidebarPins.v1'
+
+/**
+ * I bot fissati in cima alla barra laterale di Orca, nell'ordine in cui stanno lì. Le chiavi sono `<host>/<id>`
+ * (`local/<uuid>`): qui resta solo l'id. Vale la scrittura più nuova per la chiave (una cancellata non vale più);
+ * una chiave che non è un id, o ripetuta, si salta.
+ */
+export function botFissati(voci: Voce[]): string[] {
+  let ultima: Voce | null = null
+  for (const v of voci) {
+    if (nomeDellaChiave(v) !== CHIAVE_BOT_FISSATI) continue
+    if (!ultima || v.ordine >= ultima.ordine) ultima = v
+  }
+  const testo = ultima?.valore ? testoDelDeposito(ultima.valore) : null
+  if (!testo) return []
+  let letto: any = null
+  try {
+    letto = JSON.parse(testo)
+  } catch {
+    // Una scrittura a metà, o un valore che non è JSON.
+  }
+  const ids: string[] = []
+  for (const k of Array.isArray(letto?.keys) ? letto.keys.slice(0, 100) : []) {
+    const id = String(k).split('/').pop()?.toLowerCase() ?? ''
+    if (UUID.test(id) && !ids.includes(id)) ids.push(id)
+  }
+  return ids
 }
 /**
  * Di tutte le voci lette da un file, solo gli elenchi dei bot dei server, copiati: il resto del file

@@ -24,7 +24,7 @@ import { watch } from 'node:fs'
 import { lstat, open, readdir, readFile, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
-import { botDeiServer, INIZIO_CHIAVI, soloBotDeiServer, vociDelRegistro, vociDellaTabella, type BotDiServer, type Voce } from './deposito'
+import { botDeiServer, botFissati, CHIAVE_BOT_FISSATI, INIZIO_CHIAVI, soloBotDeiServer, vociDelRegistro, vociDellaTabella, vociDiChiave, type BotDiServer, type Voce } from './deposito'
 import { avatarDi, botUnici, ID_CHAT, leggiAgente, leggiSforzo, NOME_SERVER, OGGETTO_REGOLA, oggettoScelta, serverDi, serverLetto, serverNoti, type CliGrezza, type FotoBot, type FotoSua, type ServerNoto, type SforzoWorker, type StatoLetto } from './norma'
 import type { SceltaInviata } from './protocol'
 
@@ -289,6 +289,7 @@ export function cliDiWindows(
 export function dipendenzeVere(): Dipendenze {
   return {
     casa: homedir(),
+    posto: postoVero(),
     registro: EDIZIONE.registro,
     lingua: EDIZIONE.lingua,
     vivo: (pid) => {
@@ -1173,8 +1174,116 @@ const MASSIMO_FILE_DEPOSITO = 24
  * Quello che si ricorda del deposito tra un giro e l'altro: com'erano i file (nome, misura, data) e cosa
  * davano. Se non sono cambiati non si rilegge niente; una tabella non cambia mai, e si legge una volta sola.
  */
-export type MemoriaDeposito = { impronta: string; bot: BotDiServer[]; tabelle: Map<string, Voce[]> }
+export type MemoriaDeposito = {
+  impronta: string
+  bot: BotDiServer[]
+  tabelle: Map<string, Voce[]>
+  /** I bot fissati in cima alla barra laterale di Orca, letti dal deposito: con la loro impronta e le tabelle già lette. */
+  barra?: { impronta: string; pinned: string[]; tabelle: Map<string, Voce[]> }
+  /** L'ultimo profilo di Orca letto (`orca-data.json`): come ordina i bot e il suo ordine manuale, con l'impronta. */
+  profilo?: { impronta: string; sortBy: string; botOrder: string[] }
+}
 export const memoriaDeposito = (): MemoriaDeposito => ({ impronta: '', bot: [], tabelle: new Map() })
+
+/** La barra laterale dei bot di Orca com'è adesso: i fissati in cima, come ordina e il suo ordine manuale. */
+export type BarraBot = { pinned: string[]; sortBy: string; botOrder: string[] }
+export const BARRA_BOT_VUOTA: BarraBot = { pinned: [], sortBy: '', botOrder: [] }
+
+/** La cartella dei profili di Orca: accanto al suo `localStorage`, poi `profiles`. */
+export function cartellaProfiliOrca(casa: string, posto: Posto = postoVero()): string {
+  if (posto.sistema === 'win32') return `${envPerLaCli(posto.ambiente, casa, 'win32').APPDATA}\\orca\\profiles`
+  if (posto.sistema === 'darwin') return `${casa}/Library/Application Support/orca/profiles`
+  return `${posto.ambiente.XDG_CONFIG_HOME?.trim() || `${casa}/.config`}/orca/profiles`
+}
+
+/**
+ * La barra laterale dei bot di Orca come la vede chi usa Orca: i fissati in cima (`orca.botSidebarPins.v1` nel
+ * `localStorage` dell'app, nell'ordine in cui stanno lì) e, dal profilo più recente (`orca-data.json`),
+ * `ui.botSidebarView.sortBy` e `botOrder`. Sola lettura: dal deposito esce solo quella chiave, dal profilo
+ * solo quei due campi. Una lettura andata storta lascia i valori del giro prima; senza niente Regia tiene
+ * l'ordine di `bot list`. Senza un `posto` (le prove con dipendenze finte) non si legge niente.
+ */
+export async function leggiBarraBot(dip: Dipendenze, mem: MemoriaDeposito, cartella = dip.posto ? depositoOrca(dip.casa, dip.posto) : ''): Promise<BarraBot> {
+  if (!dip.posto || !cartella) return BARRA_BOT_VUOTA
+  // I bot fissati in cima, dal `localStorage` di Orca.
+  let pinned = mem.barra?.pinned ?? []
+  try {
+    const nomi = (await dip.elenca(cartella)).filter((n) => FILE_DEPOSITO.test(n)).sort().slice(-MASSIMO_FILE_DEPOSITO)
+    const file: { nome: string; chiave: string }[] = []
+    for (const nome of nomi) {
+      try {
+        const s = await dip.stato(`${cartella}/${nome}`)
+        if (s.file && s.byte > 0 && s.byte <= MASSIMO_DEPOSITO) file.push({ nome, chiave: `${nome}:${s.byte}:${s.modificato}` })
+      } catch {
+        // Sparito tra l'elenco e lo sguardo: LevelDB ha appena riordinato i suoi file.
+      }
+    }
+    const impronta = file.map((f) => f.chiave).join('|')
+    const gia = mem.barra
+    if (!gia || gia.impronta !== impronta) {
+      const voci: Voce[] = []
+      const tabelle = new Map<string, Voce[]>()
+      let intero = true
+      for (const f of file) {
+        const tabella = f.nome.endsWith('.ldb')
+        let sue = tabella ? gia?.tabelle.get(f.chiave) : undefined
+        if (!sue) {
+          try {
+            const byte = await dip.leggiByte(`${cartella}/${f.nome}`, MASSIMO_DEPOSITO)
+            sue = vociDiChiave(tabella ? vociDellaTabella(byte, INIZIO_CHIAVI) : vociDelRegistro(byte, INIZIO_CHIAVI), CHIAVE_BOT_FISSATI)
+          } catch {
+            intero = false
+            continue
+          }
+        }
+        if (tabella) tabelle.set(f.chiave, sue)
+        voci.push(...sue)
+      }
+      if (intero) {
+        pinned = botFissati(voci)
+        mem.barra = { impronta, pinned, tabelle }
+      }
+    }
+  } catch {
+    // Il `localStorage` di Orca non c'è o non si legge: restano i fissati del giro prima.
+  }
+  // Come ordina la barra laterale e il suo ordine manuale, dal profilo di Orca.
+  let sortBy = mem.profilo?.sortBy ?? ''
+  let botOrder = mem.profilo?.botOrder ?? []
+  try {
+    const dir = cartellaProfiliOrca(dip.casa, dip.posto)
+    const profili = await dip.elenca(dir)
+    let scelto = ''
+    let quando = -1
+    let stato = { file: false, byte: 0, modificato: 0 }
+    for (const nome of profili.slice(0, 30)) {
+      try {
+        const s = await dip.stato(`${dir}/${nome}/orca-data.json`)
+        if (s.file && s.byte > 0 && s.byte <= MASSIMO_DEPOSITO && s.modificato > quando) {
+          scelto = nome
+          quando = s.modificato
+          stato = s
+        }
+      } catch {
+        // Un profilo senza `orca-data.json`: non è il suo.
+      }
+    }
+    if (scelto) {
+      const impronta = `${scelto}:${stato.byte}:${stato.modificato}`
+      if (mem.profilo?.impronta !== impronta) {
+        const letto = JSON.parse(await dip.leggiFile(`${dir}/${scelto}/orca-data.json`))
+        const sb = typeof letto?.ui?.botSidebarView?.sortBy === 'string' ? letto.ui.botSidebarView.sortBy : ''
+        const ord: string[] = Array.isArray(letto?.botOrder) ? letto.botOrder.map(String).filter((x: string) => ID_BOT.test(x)).slice(0, 200) : []
+        mem.profilo = { impronta, sortBy: sb, botOrder: ord }
+      }
+      sortBy = mem.profilo.sortBy
+      botOrder = mem.profilo.botOrder
+    }
+  } catch {
+    // Il profilo di Orca non c'è o non si legge: restano i valori del giro prima.
+  }
+  return { pinned, sortBy, botOrder }
+}
 
 /**
  * I bot dei server abbinati come li tiene da parte l'Orca di questo computer per la sua barra laterale

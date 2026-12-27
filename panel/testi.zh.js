@@ -266,6 +266,7 @@ export const ZH = {
     moreStartedBy: (x, padre) => `由 ${padre} 启动的${x}`,
     listedBelow: '它们列在下面它的卡片里',
     startedBy: (x, padre) => `${padre} 启动了${x}`,
+    chatsRunning: (n, bot) => `${bot} 有 ${n} 条对话进行中`,
     mainChat: '主聊天'
   },
 

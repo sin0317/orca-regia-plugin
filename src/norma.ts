@@ -4,6 +4,7 @@
 // Regola sui testi: nel quadro entrano solo titoli e prime righe, mai il testo intero di un
 // messaggio o di un prompt.
 import { EDIZIONE } from './edizione'
+import type { BarraBot } from './fonti'
 import { NOME, opzioniPredefinite, type Opzioni } from './opzioni'
 import type { Agente, AltraChat, Attesa, Bot, Coda, Domanda, Figlio, Fonti, Gerarchia, Livello, Messaggio, OffertaBot, Progetto, Prova, Quadro, RegolaPerBot, RegoleGerarchia, Scheda, SubAgente, Team, Violazione, VoceCoda } from './protocol'
 
@@ -738,6 +739,43 @@ export function normaAutomazioni(lista: Grezzo[]): Quadro['automazioni'] {
   }))
 }
 
+/**
+ * L'ordine dei bot come nella barra laterale di Orca: prima i fissati (nell'ordine di `pinned`), poi gli altri
+ * come li ordina la barra. `manual` segue `botOrder`; `name` i nomi; `recent`/`smart` l'ultima attività (la più
+ * recente prima; a parità resta l'ordine di `bot list`). Una barra che non dice come ordina (o non c'è) lascia
+ * l'ordine di `bot list`. Non si riordina per conto nostro: si copia quello che fa Orca.
+ */
+export function ordinaBot(bot: Bot[], barra?: BarraBot | null): Bot[] {
+  if (!barra) return bot
+  const chiave = (id: string): string => id.toLowerCase()
+  const posizione = new Map(bot.map((b, i) => [chiave(b.id), i]))
+  let ordinati: Bot[]
+  if (barra.sortBy === 'manual' && (barra.botOrder ?? []).length) {
+    const pos = new Map(barra.botOrder.map((id, i) => [chiave(id), i]))
+    ordinati = [...bot].sort((x, y) => (pos.get(chiave(x.id)) ?? 1e9) - (pos.get(chiave(y.id)) ?? 1e9) || (posizione.get(chiave(x.id)) ?? 0) - (posizione.get(chiave(y.id)) ?? 0))
+  } else if (barra.sortBy === 'name') {
+    const coll = new Intl.Collator(undefined, { sensitivity: 'base' })
+    ordinati = [...bot].sort((x, y) => coll.compare(x.nome, y.nome) || (posizione.get(chiave(x.id)) ?? 0) - (posizione.get(chiave(y.id)) ?? 0))
+  } else if (barra.sortBy === 'recent' || barra.sortBy === 'smart') {
+    ordinati = [...bot].sort((x, y) => (y.ultimaAttivita ?? 0) - (x.ultimaAttivita ?? 0) || (posizione.get(chiave(x.id)) ?? 0) - (posizione.get(chiave(y.id)) ?? 0))
+  } else {
+    ordinati = [...bot]
+  }
+  const fissati = barra.pinned ?? []
+  if (!fissati.length) return ordinati
+  const perId = new Map(ordinati.map((b) => [chiave(b.id), b]))
+  const inCima: Bot[] = []
+  const gia = new Set<string>()
+  for (const id of fissati) {
+    const b = perId.get(chiave(id))
+    if (b && !gia.has(chiave(id))) {
+      gia.add(chiave(id))
+      inCima.push(b)
+    }
+  }
+  return [...inCima, ...ordinati.filter((b) => !gia.has(chiave(b.id)))]
+}
+
 export type CliGrezza = {
   bots: Grezzo[]
   /** Per id del bot. `chatAlle`: quando `bot chats` ha risposto l'ultima volta. */
@@ -755,6 +793,8 @@ export type CliGrezza = {
   server?: ServerLetto[]
   /** I bot di cui in questo giro si sono letti davvero gli item. Una lettura andata storta non c'è. */
   letti?: string[]
+  /** La barra laterale dei bot di Orca: i fissati in cima, come ordina e il suo ordine manuale. Senza: l'ordine di `bot list`. */
+  barra?: BarraBot
 }
 
 /** Un server abbinato in un giro: `letto` (acceso nel menu), `ok` (ha risposto), `intero` (di ogni suo bot gli item ci sono). */
@@ -822,7 +862,7 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
 
   // Di un server acceso che non risponde restano a schermo gli ultimi dati letti: i suoi bot lo dicono.
   const muti = new Set((grezza.server ?? []).filter((s) => s.letto && !s.ok).map((s) => s.via))
-  const bot: Bot[] = grezzi.map((b) => {
+  const bot: Bot[] = ordinaBot(grezzi.map((b) => {
     const nome = nomeDi(b)
     const suoServer = serverDi(b)
     const server = suoServer?.via && muti.has(suoServer.via) ? { ...suoServer, vecchio: true } : suoServer
@@ -908,11 +948,20 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
         ultimaRichiesta: primaRiga(c.lastAsked, 130, casa).replace(/\*\*/g, '')
       })),
       item,
+      // L'ultima attività del bot: le sue chat e i suoi spazi di lavoro (la casa compresa). Serve alla barra laterale di Orca.
+      ultimaAttivita: (() => {
+        const quando = [
+          ...chat.map((c) => ms(c.lastActivityAt) ?? 0),
+          ...schede.filter((s, i) => diQui(s) && ((s.progetto === 'Bots' && (s.bot === nome || s.nome === nome)) || suo(s, i))).map((s) => s.ultimaAttivita ?? 0)
+        ]
+        const massimo = quando.reduce((x, y) => Math.max(x, y), 0)
+        return massimo > 0 ? massimo : null
+      })(),
       worker: schede.filter((s, i) => s.progetto !== 'Bots' && (suo(s, i) || (diQui(s) && delPadre(s)))),
       automazioni: automazioni.filter((a) => a.botId === b.id),
       ...(server ? { server } : {})
     }
-  })
+  }), grezza.barra)
 
   // Messaggi: la posta registra solo terminali e sessioni, i nomi si ricavano.
   const carichi = (grezza.posta ?? []).map((m) => {
@@ -1062,10 +1111,9 @@ export function figliDi(bot: Bot, progetti: Progetto[], operai: Operaio[] = [], 
         return
       }
       if (info && info.titolo && !comeBot(info.titolo)) {
-        // Ogni altra chat del bot ha il suo titolo e il suo ramo: non si fonde con la principale né con le altre.
-        const f: Figlio = { chiave, nome: corto(info.titolo, 60), tipo: 'agente', stato, agente: nomeAgente(g.tipo), ...suCosaGira(g), da: g.da, apri }
-        metti(f)
-        mettiChat(f)
+        // Ogni altra chat del bot ha il suo titolo, ma non si disegna come ramo sotto il bot: la card del bot
+        // dice che le sue chat stanno parlando. Resta tra le chat vive, per la coda.
+        mettiChat({ chiave, nome: corto(info.titolo, 60), tipo: 'agente', stato, agente: nomeAgente(g.tipo), ...suCosaGira(g), da: g.da, apri })
         return
       }
       if (inCasa && !titoloChat(g, s)) {
@@ -1073,11 +1121,7 @@ export function figliDi(bot: Bot, progetti: Progetto[], operai: Operaio[] = [], 
         return
       }
       const nome = titoloChat(g, s)
-      if (nome) {
-        const f: Figlio = { chiave, nome, tipo: 'agente', stato, agente: nomeAgente(g.tipo), ...suCosaGira(g), da: g.da, apri }
-        metti(f)
-        mettiChat(f)
-      }
+      if (nome) mettiChat({ chiave, nome, tipo: 'agente', stato, agente: nomeAgente(g.tipo), ...suCosaGira(g), da: g.da, apri })
     })
   }
   if (principali.length) {
@@ -2040,6 +2084,18 @@ export function componi(x: Ingressi): Quadro {
   const veri = new Set(bot.flatMap((b) => [liscio(b.nome), liscio(b.casa ?? '')]).filter(Boolean))
   // L'Office e i suoi conteggi: un avatar per bot. Attese, coda, figli e zone sono già fatti su tutte le sessioni.
   let ufficio = unAvatarPerBot(progetti, bot, x.adesso, motoreVivo ? motore!.aggiornato : null)
+  // L'Office tiene i bot nello stesso ordine della barra laterale di Orca (quello di `bot`, già ordinato lì).
+  const posBot = new Map(bot.map((b, i) => [`${b.server?.via ?? ''}\n${b.nome.toLowerCase()}`, i]))
+  ufficio = ufficio.map((p) => {
+    if (!p.agenti.some((a) => a.bot)) return p
+    const posti = p.agenti.map((a, i) => (a.bot ? i : -1)).filter((i) => i >= 0)
+    const ordinati = p.agenti
+      .filter((a) => a.bot)
+      .sort((x, y) => (posBot.get(`${x.server ?? ''}\n${x.nome.toLowerCase()}`) ?? 1e9) - (posBot.get(`${y.server ?? ''}\n${y.nome.toLowerCase()}`) ?? 1e9))
+    const agenti = p.agenti.slice()
+    posti.forEach((pos, k) => { agenti[pos] = ordinati[k] })
+    return { ...p, agenti }
+  })
   // La chat principale è un giro del bot, non un worker: l'avatar dell'Office la conta una volta, se non è già al lavoro.
   for (const b of bot) {
     const principale = !b.inPausa && (b.sessione?.stato === 'al lavoro' || (b.chatVive ?? []).some((f) => f.chiave.startsWith('home:') && (f.stato === 'lavoro' || f.stato === 'aspetta')))
@@ -2068,7 +2124,9 @@ export function componi(x: Ingressi): Quadro {
     },
     conteggi: {
       agenti: agenti.length,
-      lavoro: agenti.filter((a) => a.stato === 'al lavoro').length,
+      // Quanti lavorano: ogni Bot conta le sue chat che stanno parlando (una per chat, non una per avatar);
+      // gli altri agenti dell'Office (worker e agenti nei terminali) contano uno per uno come prima.
+      lavoro: agenti.filter((a) => a.stato === 'al lavoro' && !a.bot).length + bot.reduce((n, b) => n + (b.chatVive ?? []).filter((f) => f.stato === 'lavoro' || f.stato === 'aspetta').length, 0),
       aspettano: agenti.filter((a) => a.stato === 'aspetta te').length,
       errori: agenti.filter((a) => a.stato === 'errore').length,
       incroci: motoreVivo ? (motore?.incroci.length ?? 0) : 0,

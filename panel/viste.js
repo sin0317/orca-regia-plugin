@@ -393,7 +393,10 @@ export function gruppiTabellone(q) {
   const tutti = q.progetti.flatMap((p) => p.agenti.map((a) => ({ ...a, progetto: p.nome, chiave: chiaveAgente(a, p.nome) })))
   const di = (s) => tutti.filter((a) => a.stato === s)
   const lavoro = di('al lavoro')
-  return { tutti, lavoro, aspettano: di('aspetta te'), errori: di('errore'), letture: lettureQuadro(q), ...CTX.gruppi(q, tutti), fornitori: FORNITORI.map(([id, nome]) => {
+  // Il numero in cima: le chat in corso dei bot (una per chat) più gli altri agenti al lavoro. Il numero
+  // dei bot lo sa il quadro (`conteggi.lavoro`), perché una chat in più non è un avatar in più nell'Office.
+  const lavoroN = typeof q.conteggi?.lavoro === 'number' ? q.conteggi.lavoro : lavoro.length
+  return { tutti, lavoro, lavoroN, aspettano: di('aspetta te'), errori: di('errore'), letture: lettureQuadro(q), ...CTX.gruppi(q, tutti), fornitori: FORNITORI.map(([id, nome]) => {
     const suoi = tutti.filter((a) => fornitoreDi(a) === id)
     return { id, nome, cli: id === 'altri' ? nome : nomeCli(id, suoi, conLoghi(q)), lavoro: suoi.filter((a) => a.stato === 'al lavoro'), agenti: suoi.length }
   }) }
@@ -401,7 +404,7 @@ export function gruppiTabellone(q) {
 /** Gli stessi gruppi, in numeri. */
 export function contiTabellone(q) {
   const g = gruppiTabellone(q)
-  return { agenti: g.tutti.length, lavoro: g.lavoro.length, aspettano: g.aspettano.length, errori: g.errori.length, ...CTX.conti(g), fornitori: g.fornitori.map((f) => ({ id: f.id, nome: f.nome, lavoro: f.lavoro.length, agenti: f.agenti })) }
+  return { agenti: g.tutti.length, lavoro: g.lavoroN, aspettano: g.aspettano.length, errori: g.errori.length, ...CTX.conti(g), fornitori: g.fornitori.map((f) => ({ id: f.id, nome: f.nome, lavoro: f.lavoro.length, agenti: f.agenti })) }
 }
 const QUANTI_IN_ELENCO = 8
 /**
@@ -416,7 +419,7 @@ export function tabellone(q, vista = {}) {
   const g = gruppiTabellone(q), loghi = conLoghi(q)
   const inOffice = vista.vista === 'ufficio'
   const voci = [
-    { chiave: 'lavoro', lista: g.lavoro, classe: 'c-lavoro primo', stato: 'al lavoro', fornitore: '', dice: T.tabellone.ofWorking(g.lavoro.length, plurale(g.tutti.length, ...T.n.agent)), dentro: `<span>${T.tabellone.working}</span>` },
+    { chiave: 'lavoro', lista: g.lavoro, n: g.lavoroN, classe: 'c-lavoro primo', stato: 'al lavoro', fornitore: '', dice: T.tabellone.ofWorking(g.lavoroN, plurale(g.tutti.length, ...T.n.agent)), dentro: `<span>${T.tabellone.working}</span>` },
     // Il numero dei risultati da leggere sta sempre accanto a «lavorano», anche a zero; acceso apre l'elenco.
     { chiave: 'leggi', lista: g.letture, classe: 'c-leggi', stato: 'da-leggere', fornitore: '', dice: T.tabellone.areToRead(plurale(g.letture.length, ...T.n.resultIs)), dentro: `<span>${T.tabellone.unread}</span>`, leggi: true },
     ...g.fornitori.filter((f) => f.lavoro.length).map((f) => ({ chiave: f.id, lista: f.lavoro, classe: 'c-lavoro forn', stato: 'al lavoro', fornitore: f.id, dice: T.tabellone.ofWorking(f.lavoro.length, plurale(f.agenti, ...T.n.providerAgent(f.cli))), prima: marchio(f.id, { vivo: true, loghi, dice: f.cli }) })),
@@ -428,7 +431,7 @@ export function tabellone(q, vista = {}) {
   const aperta = voci.find((v) => v.chiave === vista.aperto && v.lista.length) || null
   const filtrato = (v) => inOffice && (vista.stato || '') === v.stato && (vista.fornitore || '') === v.fornitore
   const tasto = (v) => {
-    const n = v.lista.length
+    const n = v.n ?? v.lista.length
     return `<button type="button" class="tab-n ${v.classe}${n ? '' : ' zero'}${filtrato(v) ? ' filtra' : ''}" data-tab="${v.chiave}" data-k="tab:${v.chiave}" aria-label="${e(v.dice)}" aria-expanded="${aperta === v}"${n ? ' aria-controls="tab-chi"' : ' disabled'}>${v.prima || ''}<b class="num" data-conta="${v.chiave}">${n}</b>${v.dentro || ''}</button>`
   }
   const [totale, ...altre] = voci
@@ -783,9 +786,12 @@ export function flusso(q, ora) {
   const diBot = (b) => {
     const consegne = b.item.flatMap((i) => i.consegne)
     const conWorker = diOggi.filter((m) => (m.da.nome === b.nome && m.a.ruolo === 'worker') || (m.a.nome === b.nome && m.da.ruolo === 'worker'))
-    // Un ramo per chat o worker ancora acceso, non una scheda per worktree: la prima riga finita non copre chi corre.
+    // Sotto il bot si disegnano solo i worker ancora accesi. Le sue chat (Home e le altre) non sono rami:
+    // la card del bot dice che stanno parlando, e il numero sull'angolo le conta.
     const STATO_RAMO = { lavoro: 'al lavoro', aspetta: 'aspetta te', errore: 'errore' }
-    const rami = (b.figli || []).filter((f) => !f.vecchio && f.tipo !== 'sub' && STATO_RAMO[f.stato])
+    const rami = (b.figli || []).filter((f) => !f.vecchio && f.tipo === 'worker' && STATO_RAMO[f.stato])
+    const sueChat = (b.chatVive || []).filter((f) => !f.vecchio && f.tipo !== 'sub' && (f.stato === 'lavoro' || f.stato === 'aspetta'))
+    const chat = { attivi: sueChat.length, peggiore: sueChat.some((f) => f.stato === 'aspetta') ? 'aspetta' : 'lavoro', parole: contaFigli(sueChat).parole }
     const conLead = lead && b !== lead ? tra(b.nome, lead.nome) : []
     return {
       nome: b.nome,
@@ -803,6 +809,7 @@ export function flusso(q, ora) {
       msg: conLead.length,
       vivo: recente(conLead),
       figli: rami,
+      chat,
       consegne: consegne.length,
       inCorso: consegne.filter((x) => x.stato === 'working').length,
       msgWorker: conWorker.length,
@@ -987,10 +994,13 @@ export function contaFigli(figli) {
  * ambra, chi è in errore rosso, chi ha finito resta spento. `nati` compaiono con un'animazione, `usciti`
  * (quelli che non ci sono più) si dissolvono, `spenti` hanno appena finito. Oltre `max` il resto è «+N».
  */
-function figliSvg({ lista = [], usciti = [], nati = [], spenti = [], max = 5 }, sinistra, sotto, sopra, padre) {
+function figliSvg({ lista = [], usciti = [], nati = [], spenti = [], max = 5, chat = null }, sinistra, sotto, sopra, padre) {
   const tutti = [...lista.map((f) => ({ ...f, classe: nati.includes(f.chiave) ? ' nasce' : spenti.includes(f.chiave) ? ' spegne' : '' })), ...usciti.map((f) => ({ ...f, classe: ' esce' }))]
-  if (!tutti.length) return { html: '', vivi: '', cassa: null }
-  const c = contaFigli(lista)
+  // Il numero sull'angolo sono le chat del bot che stanno parlando, non i worker sotto: una sola non si scrive.
+  const vive = chat ? chat.attivi : 0
+  const lb = String(vive).length * 5.6 + 8
+  const bollo = vive > 1 ? `<g class="figli-n c-${chat.peggiore}"${info(T.figlio.chatsRunning(vive, padre.nome), chat.parole)} aria-hidden="true"><rect x="${sinistra - 3}" y="${sopra - 6}" width="${lb}" height="12"/><text x="${sinistra - 3 + lb / 2}" y="${sopra + 3.2}" text-anchor="middle">${vive}</text></g>` : ''
+  if (!tutti.length) return { html: bollo, vivi: '', cassa: null }
   const mostrati = tutti.slice(0, tutti.length > max ? max - 1 : max), resto = tutti.length - mostrati.length
   const pip = (f, i) => {
     const px = sinistra + 9 + i * 15, py = sotto + 7
@@ -1000,8 +1010,6 @@ function figliSvg({ lista = [], usciti = [], nati = [], spenti = [], max = 5 }, 
     return `<g class="figlio c-${f.vecchio ? 'fermo vecchio' : f.stato}${f.classe}${azione ? ' clic' : ''}"${azione}${info(T.figlio.kindOf(f.nome, TIPO_FIGLIO[f.tipo] || TIPO_FIGLIO.agente, padre.nome), f.classe === ' esce' ? T.figlio.gone : f.vecchio ? T.fermo.wasWorking : `${STATO_FIGLIO[f.stato] || f.stato}${da}`, f.agente, azione ? T.hover.itsTerminal : '')} aria-hidden="true"><path class="stelo" d="M${px + 5} ${sotto} V${py}"/>${forma}<rect class="presa" x="${px - 2.5}" y="${sotto}" width="15" height="19"/></g>`
   }
   const piu = resto ? `<text class="figli-piu" x="${sinistra + 9 + mostrati.length * 15}" y="${sotto + 16}"${info(T.figlio.moreStartedBy(plurale(resto, ...T.n.moreAgent), padre.nome), T.figlio.listedBelow)}>+${resto}</text>` : ''
-  const lb = String(c.attivi).length * 5.6 + 8
-  const bollo = c.attivi ? `<g class="figli-n c-${c.peggiore}"${info(T.figlio.startedBy(plurale(c.attivi, ...T.n.agent), padre.nome), c.parole)} aria-hidden="true"><rect x="${sinistra - 3}" y="${sopra - 6}" width="${lb}" height="12"/><text x="${sinistra - 3 + lb / 2}" y="${sopra + 3.2}" text-anchor="middle">${c.attivi}</text></g>` : ''
   // Chi lavora pulsa, e sul suo filo scorrono i trattini: quel movimento sta nello strato dei fili (HTML, mosso
   // dal compositore), non nell'SVG, che così resta fermo. Qui il nodino al lavoro lascia solo il contorno.
   const vivi = mostrati.map((f, i) => {
@@ -1065,7 +1073,7 @@ function disegno(f, largo, vista = {}) {
   // I figli di un bot: quelli che ha adesso, più quelli appena spariti, che si dissolvono.
   const figliDi = (b) => {
     const usciti = (vista.usciti || []).filter((u) => u.bot === b.nome)
-    return b.figli.length || usciti.length ? { lista: b.figli, usciti, nati: vista.nati || [], spenti: vista.spenti || [], max: largo ? 7 : 5 } : null
+    return b.figli.length || usciti.length || (b.chat && b.chat.attivi > 1) ? { lista: b.figli, usciti, nati: vista.nati || [], spenti: vista.spenti || [], max: largo ? 7 : 5, chat: b.chat } : null
   }
   const dicePerFigli = (b) => (b.figli.length ? T.hover.startedAgents(plurale(b.figli.length, ...T.n.agent), contaFigli(b.figli).parole) : '')
   // I fili non hanno frecce: sono trattini che scorrono da chi passa il lavoro a chi lo riceve (il verso
@@ -1288,7 +1296,7 @@ function albero(f, largo, vista = {}) {
   const colonne = Math.max(1, m.colonne), lb = (W - 16 - (colonne - 1) * 10) / colonne
   const [xt, wt] = m.tu, yTuGiu = Y_TU + A.tu / 2
   const sfondo = [], sotto = [], accesi = [], tocchi = [], scritte = [], nodi = []
-  const figliDi = (b) => (b.figli && b.figli.length ? { lista: b.figli, usciti: [], nati: vista.nati || [], spenti: vista.spenti || [], max: 4 } : null)
+  const figliDi = (b) => (b.figli && b.figli.length) || (b.chat && b.chat.attivi > 1) ? { lista: b.figli || [], usciti: [], nati: vista.nati || [], spenti: vista.spenti || [], max: 4, chat: b.chat } : null
   // Un filo per i punti dove passa, nel verso in cui scorre. Acceso (vivo, aspetta) va nello strato in HTML, coi
   // trattini che scorrono e `n` che dà il passo; fermo resta tratteggiato nell'SVG dello strato. Nel disegno resta il
   // gemello invisibile che prende il mouse.

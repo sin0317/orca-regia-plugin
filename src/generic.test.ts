@@ -5,7 +5,7 @@ import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { readFileSync } from 'node:fs'
 import { BOTS, HOME, demoCli, demoHomes, demoSandbox, demoState } from '../demo/demo.mjs'
 import { argomentiDi, argomentiSforzo, cliDiLinux, cliDiWindows, COMANDI, envPerLaCli, eseguibileBuono, eseguibiliCli, leggiCliAGiri, leggiMascotta, leggiPfp, leggiRegistro, leggiSandbox, mascotteOrca, memoriaCli, nomeSoloEIlWorker, ORCA_APP, RIPROVA_BOT_MS, RIPROVA_SERVER_MS, MASSIMO_SFORZI, RIPROVA_SFORZO_MS, SCADENZA_SFORZO_MS, SFORZI_INSIEME, type Dipendenze, type Posto } from './fonti'
-import { componi, componiCoda, leggiTitolo, normaCli, normaMotore, normaSandbox, offertaCreaBot, orchestratoreTra, ordinaProgetti, proveFinite, serverDi, testoAvviso, voceBarra } from './norma'
+import { componi, componiCoda, leggiTitolo, normaCli, normaMotore, normaSandbox, offertaCreaBot, orchestratoreTra, ordinaBot, ordinaProgetti, proveFinite, serverDi, testoAvviso, voceBarra } from './norma'
 import { impostazioniDa, NEUTRE, NOME, type Opzioni } from './opzioni'
 import { avvia, deactivate, GIRO_A_RIPOSO_MS, GIRO_CLI_MS, PAUSA_MASSIMA_MS, pausaCli } from './worker'
 
@@ -80,7 +80,7 @@ test('with a queue holder the queue is its items only, in project lanes', () => 
   assert.equal(q.coda.diTutti, false)
   assert.equal(q.coda.bot, 'Atlas')
   const atlas = q.bot.find((b) => b.nome === 'Atlas')!
-  const chat = (atlas.figli ?? []).filter((f) => f.tipo === 'agente' && f.stato !== 'finito' && f.stato !== 'fermo').length
+  const chat = (atlas.chatVive ?? []).length
   assert.equal(q.coda.voci.length, atlas.item.length + chat)
   assert.ok(q.coda.voci.every((v) => v.bot === 'Atlas'))
   // The chosen lane first, the others in alphabetical order, items with no project last.
@@ -2330,7 +2330,7 @@ test('a live main chat and every running worker stay under the bot, even on anot
   const agenti = q.progetti.flatMap((p) => p.agenti)
   assert.equal(agenti.filter((a) => a.bot && a.nome === 'Dev' && a.stato === 'al lavoro').length, 1)
   assert.deepEqual(agenti.filter((a) => a.stato === 'al lavoro' && !a.bot).map((a) => a.nome).sort(), ['open the window', 'review the badge'])
-  assert.equal(q.conteggi.lavoro, 3)
+  assert.equal(q.conteggi.lavoro, 2)
   assert.equal(q.coda.voci.length, 3)
   assert.equal(q.coda.voci.find((v) => v.titolo === 'keep it working')?.stato, 'open')
   assert.equal(q.coda.inCorso, 2)
@@ -2362,28 +2362,144 @@ test('two live chats of the same bot are two unfinished rows, named from bot cha
   ] } } }
   const q = componi({ adesso: NOW, cli: { parte: normaCli({ bots, perBot, schede, automazioni: [], posta: [] }, HOME), quando: NOW, errore: null }, motore: { parte: null, errore: null }, motoreSpento: true, api: { workspaces: null }, botInArrivo: [], casa: HOME, opzioni: NEUTRE })
   const b = q.bot[0]
-  // The main chat is the bot's own card: only the other live chat is drawn as a branch under it.
-  assert.deepEqual(b.figli?.map((f) => f.nome).sort(), ['秘书: 待办'])
-  assert.ok(b.figli?.every((f) => f.stato === 'lavoro'))
+  // No chat is drawn as a branch under the bot: the lit card says its own chats are talking.
+  assert.deepEqual(b.figli?.map((f) => f.nome) ?? [], [])
   assert.ok(!b.figli?.some((f) => f.nome === 'Dev' || f.nome === '旧聊天'))
   assert.deepEqual(b.chatVive?.map((f) => f.nome).sort(), ['·main', '秘书: 待办'].sort())
   // The Office keeps one avatar for the bot, counted working once.
   const agenti = q.progetti.flatMap((p) => p.agenti)
   assert.equal(agenti.filter((a) => a.bot && a.nome === 'Dev').length, 1)
   assert.equal(agenti.find((a) => a.bot && a.nome === 'Dev')?.stato, 'al lavoro')
-  assert.equal(q.conteggi.lavoro, 1)
+  assert.equal(q.conteggi.lavoro, 2)
   // The queue has one unfinished row per live chat; the idle chat is not there.
   assert.equal(q.coda.inCorso, 2)
   assert.deepEqual(q.coda.voci.map((v) => v.titolo).sort(), ['·main', '秘书: 待办'].sort())
   const V = await import('../panel/viste.js')
   const { T } = await import('../panel/testi.js')
   const nodo = V.flusso(q, NOW).bot.find((x) => x.nome === 'Dev')
-  assert.equal(nodo.worker.length, 1)
-  assert.deepEqual(nodo.worker.map((w) => w.nome), ['秘书: 待办'])
-  assert.equal(nodo.figli.length, 1)
+  assert.equal(nodo.worker.length, 0)
+  assert.equal(nodo.figli.length, 0)
+  assert.equal(nodo.chat.attivi, 2)
+  // The corner number counts the bot's live chats (2), not the workers below it.
+  const svg = V.diagramma(q, NOW, {})
+  assert.ok(svg.includes('class="figli-n c-lavoro"') && svg.includes('>2</text>'))
+  // With one live chat the corner shows no number at all.
+  const solo = normaCli({ bots, perBot: { [id]: { item: { items: [] }, lavori: { workspaces: [] }, chat: { chats: [
+    { id: HOME_CHAT, title: 'Home', home: true, closed: false },
+    { id: TODO_CHAT, title: '秘书: 待办', closed: false },
+    { id: OLD_CHAT, title: '旧聊天', closed: false }
+  ] } } }, schede: [
+    { workspaceKind: 'folder', worktreeId: 'folder:home', repo: 'Bots', displayName: 'Dev', path: HOME + '/.orca/bots/dev', bot: 'Dev', agents: [
+      { address: `orca_session_id:${HOME_CHAT}`, state: 'working', agentType: 'codebuddy', conversationName: 'Dev', stateStartedAt: NOW - 60_000 },
+      { address: `orca_session_id:${TODO_CHAT}`, state: 'done', agentType: 'codebuddy', conversationName: 'Dev', stateStartedAt: NOW - 30_000 },
+      { address: `orca_session_id:${OLD_CHAT}`, state: 'done', agentType: 'codebuddy', conversationName: 'Dev', stateStartedAt: NOW - 3 * 60_000 }
+    ] }
+  ], automazioni: [], posta: [] }, HOME)
+  const q1 = componi({ adesso: NOW, cli: { parte: solo, quando: NOW, errore: null }, motore: { parte: null, errore: null }, motoreSpento: true, api: { workspaces: null }, botInArrivo: [], casa: HOME, opzioni: NEUTRE })
+  assert.equal(V.diagramma(q1, NOW, {}).includes('class="figli-n'), false)
+  // One live chat shows no number, but the bot card is still lit (working).
+  const uno = V.flusso(q1, NOW).bot.find((x) => x.nome === 'Dev')
+  assert.equal(uno.chat.attivi, 1)
+  assert.equal(uno.stato[0], 'lavoro')
+  assert.equal(q1.conteggi.lavoro, 1)
   const html = V.coda(q, NOW)
   assert.ok(html.includes(T.figlio.mainChat) && html.includes('秘书: 待办'))
   assert.ok(!html.includes('旧聊天'))
+})
+
+test('bot order follows Orca sidebar: pinned first, then recent, manual or name as the sidebar says', () => {
+  const mk = (id: string, nome: string, ultimaAttivita: number) => ({ id, nome, ultimaAttivita }) as any
+  const A = mk(idOf(1), 'A', 100), B = mk(idOf(2), 'B', 300), C = mk(idOf(3), 'C', 200)
+  // recent: C pinned first even though B is more recent; then B, then A.
+  assert.deepEqual(ordinaBot([A, B, C], { pinned: [C.id], sortBy: 'recent', botOrder: [] }).map((b) => b.nome), ['C', 'B', 'A'])
+  assert.deepEqual(ordinaBot([A, B, C], { pinned: [], sortBy: 'recent', botOrder: [] }).map((b) => b.nome), ['B', 'C', 'A'])
+  // manual follows botOrder; pinned stays on top.
+  assert.deepEqual(ordinaBot([A, B, C], { pinned: [A.id], sortBy: 'manual', botOrder: [C.id, B.id, A.id] }).map((b) => b.nome), ['A', 'C', 'B'])
+  // name sorts by name (case-insensitive).
+  assert.deepEqual(ordinaBot([mk(idOf(1), 'beta', 9), mk(idOf(2), 'Alpha', 1)], { pinned: [], sortBy: 'name', botOrder: [] }).map((b) => b.nome), ['Alpha', 'beta'])
+  // Without a readable sidebar view the list stays as `bot list` gives it.
+  assert.deepEqual(ordinaBot([A, B, C], { pinned: [], sortBy: '', botOrder: [] }).map((b) => b.nome), ['A', 'B', 'C'])
+  // A pinned id that is not a bot here is ignored.
+  assert.deepEqual(ordinaBot([A, B], { pinned: [idOf(9)], sortBy: 'recent', botOrder: [] }).map((b) => b.nome), ['B', 'A'])
+})
+
+test('the live order of bots follows Orca sidebar pins and view in the bot list, queue lanes and the Office', () => {
+  const id = idOf(1), id2 = idOf(2), id3 = idOf(3)
+  const bots = [
+    { id, name: 'Alpha', agent: 'claude', paused: false, specialty: '' },
+    { id: id2, name: 'Beta', agent: 'claude', paused: false, specialty: '' },
+    { id: id3, name: 'Gamma', agent: 'claude', paused: false, specialty: '' }
+  ]
+  const perBot = {
+    [id]: { item: { items: [{ uid: 'a1', number: 1, title: 'First', status: 'in_progress' }] }, lavori: { workspaces: [] }, chat: { chats: [{ id: 's1', title: 'Home', home: true, lastActivityAt: NOW - 3000 }] } },
+    [id2]: { item: { items: [{ uid: 'b1', number: 2, title: 'Second', status: 'in_progress' }] }, lavori: { workspaces: [] }, chat: { chats: [{ id: 's2', title: 'Home', home: true, lastActivityAt: NOW - 1000 }] } },
+    [id3]: { item: { items: [{ uid: 'c1', number: 3, title: 'Third', status: 'in_progress' }] }, lavori: { workspaces: [] }, chat: { chats: [{ id: 's3', title: 'Home', home: true, lastActivityAt: NOW - 9000 }] } }
+  }
+  const schede = ['Alpha', 'Beta', 'Gamma'].map((n, i) => ({ workspaceKind: 'folder', worktreeId: `folder:${i}`, repo: 'Bots', displayName: n, path: `${HOME}/.orca/bots/${n.toLowerCase()}`, bot: n, agents: [{ address: `orca_session_id:s${i + 1}`, state: 'done', agentType: 'claude', conversationName: n }] }))
+  const barra = { pinned: [id3], sortBy: 'recent', botOrder: [] }
+  const q = componi({ adesso: NOW, cli: { parte: normaCli({ bots, perBot, schede, automazioni: [], posta: [], barra }, HOME), quando: NOW, errore: null }, motore: { parte: null, errore: null }, motoreSpento: true, api: { workspaces: null }, botInArrivo: [], casa: HOME, opzioni: NEUTRE })
+  assert.deepEqual(q.bot.map((b) => b.nome), ['Gamma', 'Beta', 'Alpha'])
+  assert.deepEqual(q.coda.progetti, ['Gamma', 'Beta', 'Alpha'])
+  const stanze = q.progetti.find((p) => p.nome === 'Bots')!.agenti.filter((a) => a.bot).map((a) => a.nome)
+  assert.deepEqual(stanze, ['Gamma', 'Beta', 'Alpha'])
+  // Without a sidebar the order stays that of `bot list`.
+  const q0 = componi({ adesso: NOW, cli: { parte: normaCli({ bots, perBot, schede, automazioni: [], posta: [] }, HOME), quando: NOW, errore: null }, motore: { parte: null, errore: null }, motoreSpento: true, api: { workspaces: null }, botInArrivo: [], casa: HOME, opzioni: NEUTRE })
+  assert.deepEqual(q0.bot.map((b) => b.nome), ['Alpha', 'Beta', 'Gamma'])
+})
+
+/** A LevelDB write batch in a `.log` block, as Chromium's `localStorage` writes it (Latin-1 value). */
+function logLevelDb(chiave: string, valore: string): Uint8Array {
+  const k = new TextEncoder().encode('_file://' + String.fromCharCode(0, 1) + chiave)
+  const v = new Uint8Array(1 + valore.length)
+  v[0] = 1
+  for (let i = 0; i < valore.length; i++) v[1 + i] = valore.charCodeAt(i) & 0xff
+  const batch = new Uint8Array(12 + 1 + 1 + k.length + 1 + v.length)
+  batch[0] = 1
+  batch[8] = 1
+  let p = 12
+  batch[p++] = 1
+  batch[p++] = k.length
+  batch.set(k, p)
+  p += k.length
+  batch[p++] = v.length
+  batch.set(v, p)
+  p += v.length
+  const rec = new Uint8Array(7 + p)
+  rec[4] = p & 0xff
+  rec[5] = (p >> 8) & 0xff
+  rec[6] = 1
+  rec.set(batch, 7)
+  return rec
+}
+
+test('leggiBarraBot reads Orca pins from localStorage and the view and botOrder from the profile', async () => {
+  const { leggiBarraBot, memoriaDeposito } = await import('./fonti')
+  const ID = idOf(4)
+  const win: any = { sistema: 'win32', ambiente: { APPDATA: 'C:\\Roam' }, risorse: '', eseguibile: '', script: '', cartella: '' }
+  const f = finte()
+  const dip = { ...f.dip, posto: win }
+  const levelDir = 'C:\\Roam\\orca\\Local Storage\\leveldb'
+  const profDir = 'C:\\Roam\\orca\\profiles'
+  const log = logLevelDb('orca.botSidebarPins.v1', JSON.stringify({ keys: [`local/${ID}`], folded: false }))
+  const prof = JSON.stringify({ ui: { botSidebarView: { sortBy: 'recent' } }, botOrder: [idOf(1), idOf(2)] })
+  dip.elenca = async (d) => (d === levelDir ? ['000001.log'] : d === profDir ? ['local-default'] : [])
+  dip.stato = async (p) => {
+    if (p === `${levelDir}/000001.log`) return { file: true, byte: log.length, modificato: NOW }
+    if (p === `${profDir}/local-default/orca-data.json`) return { file: true, byte: prof.length, modificato: NOW }
+    throw new Error('ENOENT')
+  }
+  dip.leggiByte = async (p) => {
+    if (p === `${levelDir}/000001.log`) return log
+    throw new Error('ENOENT')
+  }
+  dip.leggiFile = async (p) => {
+    if (p === `${profDir}/local-default/orca-data.json`) return prof
+    throw new Error('ENOENT')
+  }
+  const mem = memoriaDeposito()
+  assert.deepEqual(await leggiBarraBot(dip, mem), { pinned: [ID], sortBy: 'recent', botOrder: [idOf(1), idOf(2)] })
+  // Without a `posto` (tests with fake dependencies) nothing is read.
+  assert.deepEqual(await leggiBarraBot(f.dip, mem), { pinned: [], sortBy: '', botOrder: [] })
 })
 
 test('a bot working in two projects gets only its own workspace, found by id, not every workspace with the same name', () => {

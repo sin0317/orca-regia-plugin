@@ -270,6 +270,7 @@ const TESTI = {
     moreStartedBy: (x, padre) => `${x} started by ${padre}`,
     listedBelow: 'they are listed in its card below',
     startedBy: (x, padre) => `${x} started by ${padre}`,
+    chatsRunning: (n, bot) => `${n} live chats of ${bot}`,
     mainChat: 'Main chat'
   },
 
