@@ -138,6 +138,12 @@ export type Bot = {
    * non dice quale chat è la Home.
    */
   chatHome?: { id: string; vuota: boolean; ultima: number | null; letta?: number }
+  /**
+   * I titoli delle chat del bot da `bot chats`, per id: in `worktree ps` Orca dà a ogni sessione il nome del bot,
+   * non quello della chat, e per dare un nome alle conversazioni si passa dall'indirizzo (`orca_session_id:<id>`).
+   * `home`: è la Home Chat. Assente: la CLI non ha dato i titoli.
+   */
+  chatTitoli?: { id: string; titolo: string; home?: true }[]
   /** Il percorso della casa del bot, anche quando non ha ancora una sessione aperta. */
   casaPercorso?: string
   /** I titoli delle chat di gruppo in cui sta (`bot chats`, id «bot-group-member-…»): due bot nello stesso gruppo sono un team. Assente: nessuna. */

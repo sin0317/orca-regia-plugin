@@ -2342,6 +2342,48 @@ test('a live main chat and every running worker stay under the bot, even on anot
   assert.ok(nodo.worker.every((w) => w.stato === 'al lavoro'))
 })
 
+test('two live chats of the same bot are two unfinished rows, named from bot chats, while the Office still shows one avatar', async () => {
+  const id = idOf(2)
+  const HOME_CHAT = '11111111-1111-4111-8111-111111111111'
+  const TODO_CHAT = '22222222-2222-4222-8222-222222222222'
+  const OLD_CHAT = '33333333-3333-4333-8333-333333333333'
+  const bots = [{ id, name: 'Dev', agent: 'codebuddy', paused: false, specialty: '' }]
+  const schede = [
+    { workspaceKind: 'folder', worktreeId: 'folder:home', repo: 'Bots', displayName: 'Dev', path: HOME + '/.orca/bots/dev', bot: 'Dev', agents: [
+      { address: `orca_session_id:${HOME_CHAT}`, state: 'working', agentType: 'codebuddy', conversationName: 'Dev', stateStartedAt: NOW - 60_000 },
+      { address: `orca_session_id:${TODO_CHAT}`, state: 'working', agentType: 'codebuddy', conversationName: 'Dev', stateStartedAt: NOW - 30_000 },
+      { address: `orca_session_id:${OLD_CHAT}`, state: 'done', agentType: 'codebuddy', conversationName: 'Dev', stateStartedAt: NOW - 3 * 60_000 }
+    ] }
+  ]
+  const perBot = { [id]: { item: { items: [] }, lavori: { workspaces: [] }, chat: { chats: [
+    { id: HOME_CHAT, title: 'Home', home: true, closed: false },
+    { id: TODO_CHAT, title: '秘书: 待办', closed: false },
+    { id: OLD_CHAT, title: '旧聊天', closed: false }
+  ] } } }
+  const q = componi({ adesso: NOW, cli: { parte: normaCli({ bots, perBot, schede, automazioni: [], posta: [] }, HOME), quando: NOW, errore: null }, motore: { parte: null, errore: null }, motoreSpento: true, api: { workspaces: null }, botInArrivo: [], casa: HOME, opzioni: NEUTRE })
+  const b = q.bot[0]
+  assert.deepEqual(b.figli?.map((f) => f.nome).sort(), ['·main', '秘书: 待办'].sort())
+  assert.ok(b.figli?.every((f) => f.stato === 'lavoro'))
+  assert.ok(!b.figli?.some((f) => f.nome === 'Dev' || f.nome === '旧聊天'))
+  // The Office keeps one avatar for the bot, counted working once.
+  const agenti = q.progetti.flatMap((p) => p.agenti)
+  assert.equal(agenti.filter((a) => a.bot && a.nome === 'Dev').length, 1)
+  assert.equal(agenti.find((a) => a.bot && a.nome === 'Dev')?.stato, 'al lavoro')
+  assert.equal(q.conteggi.lavoro, 1)
+  // The queue has one unfinished row per live chat; the idle chat is not there.
+  assert.equal(q.coda.inCorso, 2)
+  assert.deepEqual(q.coda.voci.map((v) => v.titolo).sort(), ['·main', '秘书: 待办'].sort())
+  const V = await import('../panel/viste.js')
+  const { T } = await import('../panel/testi.js')
+  const nodo = V.flusso(q, NOW).bot.find((x) => x.nome === 'Dev')
+  assert.equal(nodo.worker.length, 2)
+  assert.deepEqual(nodo.worker.map((w) => w.nome).sort(), [T.figlio.mainChat, '秘书: 待办'].sort())
+  assert.equal(nodo.figli.length, 2)
+  const html = V.coda(q, NOW)
+  assert.ok(html.includes(T.figlio.mainChat) && html.includes('秘书: 待办'))
+  assert.ok(!html.includes('旧聊天'))
+})
+
 test('a bot working in two projects gets only its own workspace, found by id, not every workspace with the same name', () => {
   const q = eightQuadro()
   const bot2 = q.bot.find((b) => b.nome === 'Bot2')!
@@ -3361,6 +3403,9 @@ test('a finished unread result is to read, not amber waiting, and a sub-session 
   assert.equal(risultatoDaLeggere(aspetta), false)
   assert.equal(risultatoDaLeggere(permesso), false)
   assert.equal(risultatoDaLeggere({ state: 'done', unread: true }), false)
+  // A chat folded into another one is read with its mother chat: Orca's unread flag stays on after opening it.
+  const piegato = { state: 'done', activity: { listed: true, status: 'done', unread: true, clearable: true, foldedChild: true, childOf: 'structured-agent-session-976bdbc9-688f-4610-a6c4-d8e80a33d427:x' } }
+  assert.equal(risultatoDaLeggere(piegato), false)
   const schede = normaSchede([
     { worktreeId: 'folder:home', repo: 'Bots', displayName: 'Quill', path: HOME + '/.orca/bots/quill', bot: 'Quill', agents: [
       { address: 't-wait', state: 'waiting', agentType: 'claude', conversationName: 'Quill', activity: { status: 'waiting', unread: true, clearable: false } },
@@ -3375,6 +3420,10 @@ test('a finished unread result is to read, not amber waiting, and a sub-session 
   assert.equal('daLeggere' in schede[0].agenti[0], false)
   assert.equal(schede[0].agenti[1].stato, 'al lavoro')
   assert.equal(schede[1].agenti[0].daLeggere, true)
+  const piegate = normaSchede([{ worktreeId: 'folder:child', repo: 'notes', displayName: 'side', path: HOME + '/notes', agents: [
+    { address: 't-fold', state: 'done', agentType: 'claude', conversationName: 'side', activity: { status: 'done', unread: true, clearable: true, foldedChild: true } }
+  ] }])
+  assert.equal('daLeggere' in piegate[0].agenti[0], false)
   const V = await import('../panel/viste.js')
   const q = quadro()
   const bot = q.bot[0]

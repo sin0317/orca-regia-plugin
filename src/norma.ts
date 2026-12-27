@@ -648,6 +648,9 @@ export function risultatoDaLeggere(g: Grezzo): boolean {
   if (String(g?.state ?? '') !== 'done') return false
   const act = g?.activity
   if (!act || typeof act !== 'object' || Array.isArray(act)) return false
+  // Una chat piegata in un'altra (`foldedChild`): il suo esito si legge nella chat madre, che lo rappresenta.
+  // Orca tiene `unread` acceso anche dopo che la madre è stata aperta, e questo da solo non basta.
+  if ((act as Grezzo).foldedChild === true) return false
   if ((act as Grezzo).listed === false || (act as Grezzo).unread !== true) return false
   const status = typeof (act as Grezzo).status === 'string' ? String((act as Grezzo).status) : ''
   if (status === 'working' || status === 'monitoring' || status === 'waiting' || status === 'blocked' || status === 'permission') return false
@@ -876,6 +879,11 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
     const delPadre = (s: Scheda): boolean => !s.bot && s.agenti.some((a) => a.padre && idHome.has(a.padre.toLowerCase()))
     const sessione = casaBot?.agenti[0]
     const chatHome = chat.find((c) => c?.home === true && c.id)
+    const chatTitoli = chat
+      .filter((c) => c?.id && typeof c.title === 'string' && c.closed !== true && !chatDiGruppo(c))
+      .slice(0, 80)
+      .map((c) => ({ id: String(c.id), titolo: rigaPulita(c.title, 60), ...(c.home === true ? { home: true as const } : {}) }))
+      .filter((c) => c.titolo)
     // Le chat di gruppo in cui sta: il titolo è quello del gruppo, uguale per i suoi membri.
     const gruppi = [...new Set(chat.filter((c) => chatDiGruppo(c) && c.closed !== true).map((c) => rigaPulita(c.title, 40)).filter(Boolean))].slice(0, 8)
     return {
@@ -891,6 +899,7 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
       sessione: casaBot && sessione ? { stato: sessione.stato, da: sessione.da, percorso: casaBot.percorso, terminale: sessione.terminale } : null,
       // Vuota solo se la CLI lo dice (`null` in tutti e due i campi): una che non li dà non toglie niente.
       ...(chatHome ? { chatHome: { id: String(chatHome.id), vuota: chatHome.lastAsked === null && chatHome.lastSaid === null, ultima: ms(chatHome.lastActivityAt), ...(typeof dati.chatAlle === 'number' ? { letta: dati.chatAlle } : {}) } } : {}),
+      ...(chatTitoli.length ? { chatTitoli } : {}),
       ...(casaBot?.percorso ? { casaPercorso: casaBot.percorso } : {}),
       ...(gruppi.length ? { gruppi } : {}),
       chat: chat.slice(0, 1).map((c) => ({
@@ -1007,15 +1016,34 @@ export function figliDi(bot: Bot, progetti: Progetto[], operai: Operaio[] = [], 
   }
   const home = schede.filter((s) => stesso(s) && s.progetto === 'Bots' && (s.bot === bot.nome || s.nome === bot.nome))
   const comeBot = (t: string) => t.trim().toLowerCase() === bot.nome.trim().toLowerCase()
-  // Orca chiama la chat di casa col nome del bot: quello non è un titolo, è la chat principale, una sola.
+  // In `worktree ps` Orca dà a ogni sessione il nome del bot, non quello della chat: il titolo vero si prende da
+  // `bot chats` per id. L'indirizzo della sessione (`orca_session_id:<id>`) e l'id della chat sono lo stesso id.
+  const idChat = (x: unknown): string => String(x ?? '').trim().toLowerCase().replace(/^(?:orca_session_id:|chat:)/, '')
+  const chatDi = new Map<string, { titolo: string; home: boolean }>()
+  const idHomeChat = idChat(bot.chatHome?.id)
+  for (const c of bot.chatTitoli ?? []) {
+    const id = idChat(c.id)
+    if (id) chatDi.set(id, { titolo: c.titolo, home: c.home === true || (Boolean(idHomeChat) && id === idHomeChat) })
+  }
+  // Senza un titolo da `bot chats` (o con lo stesso nome del bot): la chat di casa resta la principale, una sola.
   const titoloChat = (g: Scheda['agenti'][number], s: Scheda): string => {
     const t = (g.titolo || g.scheda || '').trim()
     if (t && !comeBot(t)) return corto(t, 60)
     const scheda = (s.nome || '').trim()
     return scheda && !comeBot(scheda) ? corto(scheda, 60) : ''
   }
+  const haFigli = (g: Scheda['agenti'][number]): boolean =>
+    Boolean(g.terminale) && bot.worker.filter(stesso).some((w) => w.agenti.some((a) => a.padre && a.padre.toLowerCase() === g.terminale!.toLowerCase() && attivo(statoDi(a))))
+  const daFigli = (g: Scheda['agenti'][number]): number | null => {
+    const suoi = bot.worker
+      .filter(stesso)
+      .flatMap((w) => w.agenti)
+      .filter((a) => a.padre && g.terminale && a.padre.toLowerCase() === g.terminale.toLowerCase() && attivo(statoDi(a)) && a.da !== null)
+      .map((a) => a.da as number)
+    return suoi.length ? Math.min(...suoi) : null
+  }
   const principali: { g: Scheda['agenti'][number]; s: Scheda; stato: Figlio['stato'] }[] = []
-  // I worker ancora accesi, in qualunque cartella, e le chat che non sono la principale. Chi ha finito non si disegna.
+  // I worker ancora accesi, in qualunque cartella, e le chat del bot. Chi ha finito non si disegna.
   for (const s of [...home, ...bot.worker.filter(stesso)]) {
     const inCasa = s.progetto === 'Bots'
     s.agenti.forEach((g, i) => {
@@ -1028,6 +1056,19 @@ export function figliDi(bot: Bot, progetti: Progetto[], operai: Operaio[] = [], 
         if (nome && !comeBot(nome)) metti({ chiave, nome, tipo: 'worker', stato, agente: nomeAgente(g.tipo), ...suCosaGira(g), da: g.da, apri })
         return
       }
+      const info = chatDi.get(idChat(g.terminale))
+      if (info?.home) {
+        // La Home è la chat principale, una sola; se parla lei, o ha ancora un worker acceso, è un ramo suo.
+        const vivo = attivo(stato)
+        const conFigli = haFigli(g)
+        if (vivo || conFigli) metti({ chiave: `home:${bot.id}`, nome: '·main', tipo: 'agente', stato: vivo ? stato : 'lavoro', agente: nomeAgente(g.tipo), ...suCosaGira(g), da: vivo ? g.da : (daFigli(g) ?? g.da), apri })
+        return
+      }
+      if (info && info.titolo && !comeBot(info.titolo)) {
+        // Ogni altra chat del bot ha il suo titolo e il suo ramo: non si fonde con la principale né con le altre.
+        metti({ chiave, nome: corto(info.titolo, 60), tipo: 'agente', stato, agente: nomeAgente(g.tipo), ...suCosaGira(g), da: g.da, apri })
+        return
+      }
       if (inCasa && !titoloChat(g, s)) {
         principali.push({ g, s, stato })
         return
@@ -1038,13 +1079,12 @@ export function figliDi(bot: Bot, progetti: Progetto[], operai: Operaio[] = [], 
   }
   if (principali.length) {
     const vivi = principali.filter((p) => attivo(p.stato))
-    const conFigli = principali.filter((p) => bot.worker.filter(stesso).some((w) => w.agenti.some((a) => a.padre && p.g.terminale && a.padre.toLowerCase() === p.g.terminale.toLowerCase() && attivo(statoDi(a)))))
+    const conFigli = principali.filter((p) => haFigli(p.g))
     const scelti = vivi.length ? vivi : conFigli
     if (scelti.length) {
       const primo = scelti[0]
-      const daFigli = conFigli.flatMap((p) => bot.worker.filter(stesso).flatMap((w) => w.agenti).filter((a) => a.padre && p.g.terminale && a.padre.toLowerCase() === p.g.terminale.toLowerCase() && attivo(statoDi(a)) && a.da !== null).map((a) => a.da as number))
-      const daProprio = vivi.map((p) => p.g.da).filter((d): d is number => d !== null)
-      const da = [...daProprio, ...daFigli].sort((a, b) => a - b)[0] ?? primo.g.da
+      const date = [...vivi.map((p) => p.g.da).filter((d): d is number => d !== null), ...conFigli.map((p) => daFigli(p.g)).filter((d): d is number => d !== null)]
+      const da = date.length ? Math.min(...date) : primo.g.da
       metti({ chiave: `home:${bot.id}`, nome: '·main', tipo: 'agente', stato: vivi.some((p) => p.stato === 'aspetta') && !vivi.some((p) => p.stato === 'lavoro') && !conFigli.length ? 'aspetta' : 'lavoro', agente: nomeAgente(primo.g.tipo), ...suCosaGira(primo.g), da, apri: { percorso: primo.s.percorso, terminale: primo.g.terminale, ...(primo.s.server ? { server: primo.s.server } : {}) } })
     }
   }
