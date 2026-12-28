@@ -1211,6 +1211,20 @@ test('a bot\'s mascot is read from the Orca app on this machine, and only a plai
     assert.equal(await leggiMascotta(con({ 'N1-AbCdEf12.svg': svg(cattivo) }), 'N1', null, [cartella]), null, cattivo)
   }
   assert.equal(await leggiMascotta(con({}), 'N1', null, ['/no/such/folder']), null)
+  // Orca paints the mascot on its own opaque rect. A data URL cannot see the page's --avatar-bg, so the chosen colour replaces the var().
+  const conFondo = svg('<rect width="128" height="128" style="fill:var(--avatar-bg,#b3dbf4)"/><path d="M0 0h8v8z"/>')
+  const decodifica = (url: string) => Buffer.from(url.slice('data:image/svg+xml;base64,'.length), 'base64').toString('utf8')
+  const tinta = await leggiMascotta(con({ 'Q1-B9EXVcIy.svg': conFondo }), 'Q1', null, [cartella], '#f4c4cf')
+  assert.equal(decodifica(tinta!.url).includes('#f4c4cf'), true)
+  assert.equal(decodifica(tinta!.url).includes('#b3dbf4'), false)
+  assert.equal(tinta?.impronta, `mascot:Q1-B9EXVcIy.svg:${conFondo.length}:5:#f4c4cf`)
+  assert.equal(await leggiMascotta(con({ 'Q1-B9EXVcIy.svg': conFondo }), 'Q1', tinta, [cartella], '#f4c4cf'), tinta)
+  const altra = await leggiMascotta(con({ 'Q1-B9EXVcIy.svg': conFondo }), 'Q1', tinta, [cartella], '#112233')
+  assert.equal(decodifica(altra!.url).includes('#112233'), true)
+  assert.notEqual(altra?.impronta, tinta?.impronta)
+  const nuda = await leggiMascotta(con({ 'Q1-B9EXVcIy.svg': conFondo }), 'Q1', null, [cartella])
+  assert.equal(decodifica(nuda!.url).includes('#b3dbf4'), true)
+  assert.equal(await leggiMascotta(con({ 'Q1-B9EXVcIy.svg': svg('<script>1</script><rect style="fill:var(--avatar-bg,#b3dbf4)"/>') }), 'Q1', null, [cartella], '#f4c4cf'), null)
 })
 
 // ---------- client and server: this machine shows, a paired Orca server holds the bots ----------

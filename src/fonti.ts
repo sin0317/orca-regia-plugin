@@ -1099,12 +1099,22 @@ export async function leggiPfp(dip: Dipendenze, radiceVera: string, casa: string
 }
 
 /**
+ * Il fondo della mascotte di Orca sta nel SVG (`fill:var(--avatar-bg,#b3dbf4)`). Messo in un data URL,
+ * quell'immagine non eredita `--avatar-bg` dalla pagina e resta sul celeste di riserva, coprendo qualunque
+ * fondo disegnato sotto. Il colore scelto dal bot (`#rrggbb`) sostituisce la `var()`; senza, il file resta com'è.
+ */
+export function svgConFondo(testo: string, colore: string): string {
+  return testo.replace(/var\(\s*--avatar-bg\s*,\s*#[0-9a-fA-F]{3,8}\s*\)/g, colore)
+}
+/**
  * La mascotte di Orca con quell'id, letta dall'app installata su questa macchina. Solo un file col nome
  * fatto come quelli di Orca, normale (niente collegamenti), fino a 1 MB, che sia davvero un SVG e non
  * porti codice né risorse esterne. `prima`: la foto del giro prima, che non si rilegge se il file è lo stesso.
+ * `colore`: il fondo del bot. Entra nell'impronta, così un colore nuovo fa rileggere la figura.
  */
-export async function leggiMascotta(dip: Dipendenze, id: string, prima: FotoSua | null = null, cartelle: readonly string[] = MASCOTTE_ORCA): Promise<FotoSua | null> {
+export async function leggiMascotta(dip: Dipendenze, id: string, prima: FotoSua | null = null, cartelle: readonly string[] = MASCOTTE_ORCA, colore: string | null = null): Promise<FotoSua | null> {
   if (!/^[A-Z][0-9]$/.test(id)) return null
+  const fondo = colore && /^#[0-9a-fA-F]{3,8}$/.test(colore) ? colore.toLowerCase() : ''
   for (const cartella of cartelle) {
     try {
       const nome = (await dip.elenca(cartella)).filter((n) => FILE_MASCOTTA.exec(n)?.[1] === id).sort()[0]
@@ -1112,11 +1122,13 @@ export async function leggiMascotta(dip: Dipendenze, id: string, prima: FotoSua 
       const percorso = `${cartella}/${nome}`
       const s = await dip.stato(percorso)
       if (!s.file || s.byte < 1 || s.byte > MASSIMO_PFP) continue
-      const impronta = `mascot:${nome}:${s.byte}:${s.modificato}`
+      const impronta = `mascot:${nome}:${s.byte}:${s.modificato}${fondo ? `:${fondo}` : ''}`
       if (prima?.impronta === impronta) return prima
       const byte = await dip.leggiByte(percorso, MASSIMO_PFP)
-      if (!tipoImmagine('pfp.svg', byte) || SVG_VIETATO.test(new TextDecoder().decode(byte))) continue
-      return { impronta, intera: true, url: `data:image/svg+xml;base64,${Buffer.from(byte).toString('base64')}` }
+      const testo = new TextDecoder().decode(byte)
+      if (!tipoImmagine('pfp.svg', byte) || SVG_VIETATO.test(testo)) continue
+      const fatto = fondo ? svgConFondo(testo, fondo) : testo
+      return { impronta, intera: true, url: `data:image/svg+xml;base64,${Buffer.from(fatto).toString('base64')}` }
     } catch {
       // La cartella non c'è, o il file non si legge: si prova la prossima.
     }
@@ -1150,7 +1162,7 @@ export async function leggiFoto(dip: Dipendenze, cartella = CASE_BOT, prima: Fot
     const colore = coloreAvatar(bot.avatarColor)
     const scelta = avatarDi(avatar)
     const sua =
-      radiceVera && scelta?.tipo === 'caricata' ? await leggiPfp(dip, radiceVera, casa, scelta.chiave, gia.get(casa) ?? null) : scelta?.tipo === 'mascotte' && !EDIZIONE.mascotteNelPannello ? await leggiMascotta(dip, scelta.id, gia.get(casa) ?? null, mascotte) : null
+      radiceVera && scelta?.tipo === 'caricata' ? await leggiPfp(dip, radiceVera, casa, scelta.chiave, gia.get(casa) ?? null) : scelta?.tipo === 'mascotte' && !EDIZIONE.mascotteNelPannello ? await leggiMascotta(dip, scelta.id, gia.get(casa) ?? null, mascotte, colore) : null
     foto.push({ id: String(bot.id ?? ''), nome: String(bot.name ?? casa), casa, avatar, sua, ...(colore ? { colore } : {}) })
   }
   return foto
@@ -1354,11 +1366,11 @@ export async function leggiFotoDeiServer(dip: Dipendenze, ids: string[], prima: 
     const id = voluti.get(b.id)
     if (!id) continue
     const scelta = avatarDi(b.avatar)
+    const colore = coloreAvatar(b.colore)
     // Un'immagine caricata sta sul computer del bot. Arriva solo se qui c'è la stessa: un bot di questo computer con lo
     // stesso caricamento (un bot spostato su un server porta con sé la sua casa, e l'id del caricamento con lei).
     const sua =
-      scelta?.tipo === 'mascotte' && !EDIZIONE.mascotteNelPannello ? await leggiMascotta(dip, scelta.id, gia.get(id) ?? null, mascotte) : scelta?.tipo === 'caricata' ? (caricate.get(scelta.chiave) ?? null) : null
-    const colore = coloreAvatar(b.colore)
+      scelta?.tipo === 'mascotte' && !EDIZIONE.mascotteNelPannello ? await leggiMascotta(dip, scelta.id, gia.get(id) ?? null, mascotte, colore) : scelta?.tipo === 'caricata' ? (caricate.get(scelta.chiave) ?? null) : null
     foto.push({ id, nome: b.nome, casa: '', avatar: b.avatar, sua, ...(colore ? { colore } : {}), remoto: true })
   }
   return foto
