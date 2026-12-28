@@ -3625,6 +3625,8 @@ test('the tabellone always shows the unread count beside working, opens the to-r
   assert.ok(/data-conta="leggi">1</.test(uno))
   const aperto = V.tabellone(con, { aperto: 'leggi' })
   assert.ok(aperto.includes('class="tab-chi c-leggi"') && aperto.includes('the answer'))
+  // The status sits in the right cell, and a row with no avatar does not keep the narrow portrait column.
+  assert.ok(aperto.includes('class="chi-r senza-f c-leggi"') && aperto.includes(`class="chi-stato c-leggi vivo">${T.stato.toRead}`))
 })
 
 test('opening a to-read result marks that worktree read and does not message the bot', async () => {

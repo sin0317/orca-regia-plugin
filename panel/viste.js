@@ -449,7 +449,8 @@ export function tabellone(q, vista = {}) {
   return `<div class="tab-riga${n ? ' con-sbx' : ''}">${tasto(totale)}${tasto(leggi)}<span class="tab-forn">${fornitori.map(tasto).join('')}</span><span class="tab-altri">${stati.map(tasto).join('')}</span>${sandbox}</div>${pieni.length ? CTX.riga(pieni.map(tasto)) : ''}${aperta ? (aperta.leggi ? elencoLetture(aperta.lista) : aperta.ctx ? CTX.elenco(q, aperta, QUANTI_IN_ELENCO) : elencoTabellone(q, aperta, filtrato(aperta))) : ''}`
 }
 function elencoLetture(lista) {
-  const riga = (x) => `<li><button type="button" class="chi-r c-leggi" data-k="chi:leggi:${e(x.bot)}:${e(x.nome)}"${apri(x.apri)} title="${e(T.tabellone.openResult)}"><span class="chi-nome taglia">${e(x.bot)}</span><span class="chi-fa taglia">${e(x.nome)}</span><span class="c-leggi vivo">${e(T.stato.toRead)}</span></button></li>`
+  // Nessun avatar: senza la colonna f, stretta e alta due righe, «da leggere» non ci cade dentro in verticale.
+  const riga = (x) => `<li><button type="button" class="chi-r senza-f c-leggi" data-k="chi:leggi:${e(x.bot)}:${e(x.nome)}"${apri(x.apri)} title="${e(T.tabellone.openResult)}"><span class="chi-nome taglia">${e(x.bot)}</span><span class="chi-fa taglia">${e(x.nome)}</span><span class="chi-stato c-leggi vivo">${e(T.stato.toRead)}</span></button></li>`
   return `<div class="tab-chi c-leggi" id="tab-chi" role="group" aria-label="${e(T.stato.toRead)}"><p class="tab-chi-t"><span>${e(T.tabellone.areToRead(plurale(lista.length, ...T.n.resultIs)))}</span></p><ul>${lista.slice(0, QUANTI_IN_ELENCO).map(riga).join('')}</ul></div>`
 }
 /** L'elenco che si apre sotto un numero del tabellone: proprio gli agenti contati lì, uno per riga. */

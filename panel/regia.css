@@ -106,6 +106,9 @@ html.light .c-leggi { --c: #5b3cc4; }
 .chi-nome { grid-area: n; color: var(--testo); font-weight: 600; }
 .chi-dove { grid-area: d; color: var(--tenue); font-size: 10.5px; }
 .chi-fa { grid-area: a; color: var(--testo2); }
+/* Una riga senza foto non tiene la colonna stretta dell'avatar: lo stato sta a destra, su una riga sola. */
+.chi-r.senza-f { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n d" "a a"; }
+.chi-stato { grid-area: d; white-space: nowrap; }
 
 /* I segni dei fornitori. Dove le regole del marchio lo permettono, il segno della CLI (il «>_» di Codex, il
    segno di Grok CLI), mostrato com'è: mai deformato (larghezza e altezza scritte, `object-fit: contain`).
