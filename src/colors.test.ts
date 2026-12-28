@@ -24,8 +24,8 @@ const CLASSIC = blocco(REGIA, ':root')
 const CLASSIC_CHIARO = blocco(REGIA, 'html.light')
 /** Each template as the page sees it: the template's block, and for a variant the base block under it. */
 const TEMPLATE: Record<string, Record<string, string>> = {
-  'orca dark': blocco(COLORI_CSS, ':root[data-colori="orca"]'),
-  'orca light': { ...blocco(COLORI_CSS, ':root[data-colori="orca"]'), ...blocco(COLORI_CSS, ':root[data-colori="orca"].light') },
+  'orca dark': blocco(COLORI_CSS, ':root[data-colori="orca"], :root[data-colori="follow"]'),
+  'orca light': { ...blocco(COLORI_CSS, ':root[data-colori="orca"], :root[data-colori="follow"]'), ...blocco(COLORI_CSS, ':root[data-colori="orca"].light, :root[data-colori="follow"].light') },
   terminal: blocco(COLORI_CSS, ':root[data-colori="terminal"]'),
   'contrast light': blocco(COLORI_CSS, ':root[data-colori="contrast"]'),
   'contrast dark': { ...blocco(COLORI_CSS, ':root[data-colori="contrast"]'), ...blocco(COLORI_CSS, ':root[data-colori="contrast"].dark') }
@@ -288,6 +288,47 @@ test('colours: a choice that cannot be saved goes back to the one before, and an
   const nulla = C.avviaColori(undefined, { radice: h3 })
   await nulla.pronto
   assert.equal(h3.dataset.colori, 'classic')
+})
+
+test('follow reads the theme plugin Orca selected, keeps text readable, and ignores a theme it cannot read', async () => {
+  const { componiTemi, idTemaPlugin, variabiliTema, leggiTemaOrca } = await import('./tema.ts')
+  assert.equal(idTemaPlugin('plugin:jiangwanyutao.claude-theme/claude-dark')?.tema, 'claude-dark')
+  assert.equal(idTemaPlugin('plugin:../x/claude-dark'), null)
+  assert.equal(idTemaPlugin('dark'), null)
+  const scuro = {
+    '--background': '#262624', '--foreground': '#E3DFD6', '--card': '#30302D', '--primary': '#D97757', '--primary-foreground': '#201914',
+    '--border': '#494840', '--muted-foreground': '#B9B3A7', '--secondary': '#383833'
+  }
+  const chiaro = {
+    '--background': '#F7F6F3', '--foreground': '#2A2925', '--card': '#FFFFFF', '--primary': '#A3442B', '--primary-foreground': '#FFFFFF',
+    '--border': '#DCDAD4', '--muted-foreground': '#524E48', '--secondary': '#ECEBE7'
+  }
+  const hex = (v: string): Rgba => colore(v, {})
+  const leggi = (n: string) => (n >= 4.5 ? true : false)
+  for (const [base, tokens] of [['dark', scuro], ['light', chiaro]] as const) {
+    const v = variabiliTema(tokens, base)
+    assert.ok(v)
+    assert.equal(v!['--menta'], tokens['--primary'])
+    assert.equal(v!['--bg'], tokens['--background'])
+    for (const coppia of [['--testo', '--bg'], ['--tenue', '--bg'], ['--blu', '--bg'], ['--menta', '--bg'], ['--inchiostro', '--menta']] as const) {
+      const n = contrasto(hex(v![coppia[0]]), hex(v![coppia[1]]))
+      assert.ok(leggi(n), `${base} ${coppia.join(' on ')} is ${n.toFixed(2)}`)
+    }
+  }
+  const finto = componiTemi({ pluginAppThemeDark: 'plugin:casa.tema/buio', pluginAppThemeLight: 'nope' }, (plugin, tema) =>
+    plugin === 'casa.tema' && tema === 'buio' ? JSON.stringify({ base: 'dark', tokens: scuro }) : null)
+  assert.equal(finto.scuro?.['--bg'], '#262624')
+  assert.equal(finto.chiaro, null)
+  const rotto = componiTemi({ pluginAppThemeDark: 'plugin:casa.tema/niente' }, () => {
+    throw new Error('disco')
+  })
+  assert.equal(rotto.scuro, null)
+  const vivo = leggiTemaOrca()
+  if (vivo.scuro) {
+    const n = contrasto(hex(vivo.scuro['--testo']), hex(vivo.scuro['--bg']))
+    assert.ok(n >= 4.5, `live theme text on background is ${n.toFixed(2)}`)
+    assert.equal(vivo.scuro['--menta'].toLowerCase(), '#d97757')
+  }
 })
 
 test('colours: no rule hides the page while the choice is read, so Classic opens as it always did', () => {

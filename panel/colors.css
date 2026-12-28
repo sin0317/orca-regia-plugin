@@ -22,7 +22,7 @@
    passa colori di stato: nel tema scuro sono quelli che Orca usa per i suoi stati (status-success, callout-note,
    agent-question, destructive); nel chiaro le stesse tinte più scure, perché quelle di Orca starebbero sotto
    4.5:1 sulle loro tinte di fondo e rosso e ambra si confonderebbero con la deuteranopia. */
-:root[data-colori="orca"] {
+:root[data-colori="orca"], :root[data-colori="follow"] {
   --bg: var(--orca-background, #0a0a0a); --fondo: var(--orca-background, #0a0a0a);
   --pan: var(--orca-card, #171717); --pan2: var(--orca-muted, #262626); --sup: var(--orca-card, #171717);
   --carta: color-mix(in srgb, var(--orca-card, #171717) 90%, transparent);
@@ -48,7 +48,7 @@
   --sem1: #ff6568; --sem2: #eab308; --sem3: #86efac;
   color-scheme: dark;
 }
-:root[data-colori="orca"].light {
+:root[data-colori="orca"].light, :root[data-colori="follow"].light {
   --bg: var(--orca-background, #ffffff); --fondo: var(--orca-background, #ffffff);
   --pan: var(--orca-card, #ffffff); --pan2: var(--orca-muted, #f5f5f5); --sup: var(--orca-card, #ffffff);
   --carta: color-mix(in srgb, var(--orca-card, #ffffff) 90%, transparent);

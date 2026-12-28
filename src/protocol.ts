@@ -585,6 +585,8 @@ declare module 'orca' {
     'regia.apri': { input: Bersaglio; output: { aperto: boolean; come?: 'terminale' | 'scheda' | 'chat'; motivo?: string } }
     /** L'immagine caricata di un bot (per id), tra quelle già lette dalle case dei bot. Null: non ne ha. */
     'regia.foto': { input: { bot: string }; output: { impronta: string; url: string } | null }
+    /** Il tema di plugin che Orca sta usando, già sulle variabili del pannello. Vuoto: si resta sul ripiego. */
+    'regia.tema': { output: { impronta: string; scuro: Record<string, string> | null; chiaro: Record<string, string> | null } }
     /**
      * Il registro di una prova della sandbox, per id di una prova del quadro: il nome del file non arriva mai
      * dal pannello. `manca`: non è ancora stato scritto (la prova gira) o non c'è; `sconosciuta`: quell'id non è nel quadro.

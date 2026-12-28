@@ -378,9 +378,9 @@ const TESTI = {
   colori: {
     label: 'Colors',
     head: 'colors',
-    nomi: { classic: 'Classic', orca: 'Orca', terminal: 'Terminal', contrast: 'High contrast' },
-    brevi: { classic: 'the default', orca: "follows Orca's theme", terminal: 'green on a dark screen', contrast: 'black and white, for bright light' },
-    hint: 'The colours of this panel. Orca follows the light or dark theme of Orca, High contrast too; Terminal stays dark.',
+    nomi: { classic: 'Classic', orca: 'Orca', terminal: 'Terminal', contrast: 'High contrast', follow: 'Follow Orca' },
+    brevi: { classic: 'the default', orca: "follows Orca's theme", terminal: 'green on a dark screen', contrast: 'black and white, for bright light', follow: 'the theme plugin Orca is using' },
+    hint: 'The colours of this panel. Orca follows the light or dark theme of Orca, High contrast too; Terminal stays dark. Follow Orca uses the theme plugin selected in Orca, and switches with it.',
     failed: (reason) => `The colours did not change: ${reason}`
   },
   scad: {

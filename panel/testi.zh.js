@@ -363,9 +363,9 @@ export const ZH = {
   colori: {
     label: '配色',
     head: '配色',
-    nomi: { classic: '经典', orca: 'Orca', terminal: '终端', contrast: '高对比度' },
-    brevi: { classic: '默认', orca: '跟随 Orca 的主题', terminal: '深色屏幕上的绿色', contrast: '黑白，适合强光环境' },
-    hint: '此面板的配色。“Orca”跟随 Orca 的浅色或深色主题，“高对比度”也是；“终端”始终是深色。',
+    nomi: { classic: '经典', orca: 'Orca', terminal: '终端', contrast: '高对比度', follow: '跟随 Orca' },
+    brevi: { classic: '默认', orca: '跟随 Orca 的主题', terminal: '深色屏幕上的绿色', contrast: '黑白，适合强光环境', follow: '用 Orca 里选中的主题插件' },
+    hint: '此面板的配色。“Orca”跟随 Orca 的浅色或深色主题，“高对比度”也是；“终端”始终是深色。“跟随 Orca”用 Orca 里选中的主题插件，切换时一起变。',
     failed: (reason) => `配色没有更改：${reason}`
   },
   scad: {

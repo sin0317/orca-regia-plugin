@@ -339,6 +339,7 @@ function posa() {
  * worker non rispondeva mentre stava solo leggendo.
  */
 const ATTESA_QUADRO_MS = 120_000
+const ATTESA_TEMA_MS = 4_000
 
 async function carica(nome = 'regia.quadro') {
   try {
@@ -974,7 +975,7 @@ async function cambiaLingua(scelta) {
 // Il template di colore: si legge prima del primo disegno, così il pannello parte coi colori giusti. Una scelta fatta
 // altrove (un'altra finestra del pannello) arriva da sola: il CSS cambia subito e, se il riquadro «[ prefs ]» è aperto,
 // la sezione «colors» si ridisegna col radio giusto. Uno storage lento non tiene fermo il primo disegno più di 400 ms.
-const colori = avviaColori(api, { cambiato: () => prefs?.ridisegna() })
+const colori = avviaColori(api, { cambiato: () => prefs?.ridisegna(), leggiTema: () => api.plugin.request('regia.tema', {}, { timeoutMs: ATTESA_TEMA_MS }) })
 // Lo stesso per la lingua scelta: se il worker tarda, si parte da quella del browser o del sistema, e la sua arriva dopo.
 await Promise.race([Promise.all([colori.pronto, lingue.pronto]), new Promise((fatto) => setTimeout(fatto, 400))])
 
