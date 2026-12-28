@@ -1162,5 +1162,8 @@ html.light .stato.leggi { color: #5b3cc4; }
 html.light .avatar .busta rect { stroke: #5b3cc4; }
 html.light .avatar .busta text { fill: #5b3cc4; }
 ul.da-leggere { margin: 4px 0; }
+/* Tre figli (segno, nome, «da leggere»): lo stato sta a destra, non nella colonna stretta del segno. */
+.righe.da-leggere li { grid-template-columns: 1.2ch minmax(0, 1fr) auto; }
+.righe.da-leggere li .vivo { white-space: nowrap; }
 .avatar.anche-lavoro .schermo { fill: var(--blu); filter: drop-shadow(0 0 3px var(--blu)); }
 .pip-l.anche-l { box-shadow: -3px 0 0 var(--blu); margin-left: 3px; }

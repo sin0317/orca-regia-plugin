@@ -3593,6 +3593,8 @@ test('a finished unread result is to read, not amber waiting, and a sub-session 
   q.conteggi.daLeggere = 1
   const html = V.panoramica(q, NOW, {}) + V.tabellone(q, { aperto: 'leggi' }) + V.coda(q, NOW, {}) + V.piede(q)
   assert.ok(html.includes('c-leggi') && html.includes('to read') && html.includes('the answer'))
+  // On the bot card the status is the third cell of the to-read row, not the narrow sign column.
+  assert.ok(html.includes('class="righe da-leggere"') && html.includes('<span class="vivo">to read</span>'))
   assert.ok(html.includes('&quot;leggi&quot;:true'))
   assert.ok(html.includes('c-aspetta'))
   const barra = voceBarra(q)
