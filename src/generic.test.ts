@@ -3661,3 +3661,28 @@ test('opening a to-read result marks that worktree read and does not message the
   await worker.request('regia.apri', { percorso: casa.path, terminale: null })
   assert.equal(f.lanci.slice(dopo).some((a) => a.includes('--read')), false)
 })
+
+test('a hierarchy line goes quiet once the work is over, even after a recent worker message', async () => {
+  const V = await import('../panel/viste.js')
+  const q = quadro()
+  const capo = q.bot[0], sotto = q.bot[1]
+  for (const b of [capo, sotto]) {
+    b.sessione = null
+    b.worker = []
+    b.item = []
+    b.figli = []
+    b.chatVive = []
+  }
+  q.team = [{ id: 't1', nome: 'One', bot: [capo.id, sotto.id], origine: 'manuale' }]
+  q.gerarchia = { livelli: [{ nome: 'You', membri: [] }, { nome: 'Lead', membri: [capo.id] }, { nome: 'Work', membri: [sotto.id] }], regole: { salti: false, traPari: true, traTeam: 'tutti' }, salvata: NOW }
+  q.messaggi = [{ id: 'm1', tipo: 'handoff', da: { nome: capo.nome, ruolo: 'bot' }, a: { nome: sotto.nome, ruolo: 'worker' }, oggetto: 'done', primaRiga: '', quando: NOW - 60_000 }]
+  const nodiDi = (f) => f.albero.team.flatMap((t) => t.righe.flatMap((r) => r.nodi))
+  const spento = nodiDi(V.flusso(q, NOW)).find((n) => n.nome === sotto.nome)
+  assert.equal(spento.stato[0], 'fermo')
+  assert.equal(spento.vivo, false)
+  assert.equal(V.diagramma(q, NOW, {}).includes('flusso mosso vivo'), false)
+  sotto.sessione = { stato: 'al lavoro', da: NOW - 1000, percorso: '', terminale: null }
+  const vivo = nodiDi(V.flusso(q, NOW)).find((n) => n.nome === sotto.nome)
+  assert.equal(vivo.vivo, true)
+  assert.equal(V.diagramma(q, NOW, {}).includes('flusso mosso vivo'), true)
+})

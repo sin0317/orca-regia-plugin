@@ -777,7 +777,6 @@ export function riportaA(q, id, posti = postiDi(q)) {
 export const conAlbero = (q) => teamDelQuadro(q).length > 1 || Boolean(q.gerarchia)
 
 // ---------- il diagramma dei flussi ----------
-const RECENTE_MS = 15 * 60_000
 const controlli = (pr) => (!pr ? '' : /fail|error|red/i.test(pr.controlli) ? 'errore' : /pass|success|green/i.test(pr.controlli) ? 'finito' : pr.controlli ? 'lavoro' : 'fermo')
 
 /** I numeri del diagramma, ricavati dal quadro: chi passa lavoro a chi, e quanti messaggi oggi. */
@@ -785,7 +784,6 @@ export function flusso(q, ora) {
   const oggi = new Date(ora).toDateString()
   const diOggi = q.messaggi.filter((m) => m.quando && new Date(m.quando).toDateString() === oggi)
   const tra = (x, y) => diOggi.filter((m) => (m.da.nome === x && m.a.nome === y) || (m.da.nome === y && m.a.nome === x))
-  const recente = (lista) => lista.some((m) => ora - m.quando < RECENTE_MS)
   // Chi sta al centro: il bot che tiene la coda, se ne è stato scelto uno e c'è.
   const lead = (!q.coda.diTutti && q.bot.find((b) => b.nome === q.coda.bot)) || null
   // Senza un bot scelto al centro c'è la coda di tutti: un nodo che porta alla vista Queue.
@@ -800,6 +798,7 @@ export function flusso(q, ora) {
     const sueChat = (b.chatVive || []).filter((f) => !f.vecchio && f.tipo !== 'sub' && (f.stato === 'lavoro' || f.stato === 'aspetta'))
     const chat = { attivi: sueChat.length, peggiore: sueChat.some((f) => f.stato === 'aspetta') ? 'aspetta' : 'lavoro', parole: contaFigli(sueChat).parole }
     const conLead = lead && b !== lead ? tra(b.nome, lead.nome) : []
+    const stato = statoBot(b)
     return {
       nome: b.nome,
       aperti: b.item.length,
@@ -812,10 +811,11 @@ export function flusso(q, ora) {
       server: b.server ? b.server.nome : '',
       ctx: CTX.diBot(q, b),
       previsto: false,
-      stato: statoBot(b),
+      stato,
       leggi: b.daLeggere?.length || 0,
       msg: conLead.length,
-      vivo: recente(conLead),
+      // Un messaggio di poco fa non tiene acceso il filo: solo chi sta lavorando adesso.
+      vivo: stato[0] === 'lavoro',
       figli: rami,
       chat,
       consegne: consegne.length,
@@ -827,7 +827,7 @@ export function flusso(q, ora) {
   }
   const pr = q.schede.filter((s) => s.pr)
   return {
-    albero: conAlbero(q) ? alberoDi(q, { diBot, tra, recente, lead }) : null,
+    albero: conAlbero(q) ? alberoDi(q, { diBot, tra, lead }) : null,
     lead: snodo ? snodo.nome : q.coda.bot,
     diTutti: Boolean(snodo),
     orchestratore: lead ? { ...diBot(lead), aspettano: q.coda.aspettano, inCoda: q.coda.voci.length } : snodo,
@@ -847,13 +847,15 @@ export function flusso(q, ora) {
  * tratteggiati. Senza gerarchia ogni team ha il suo snodo in cima (chi tiene la coda, se è di quel team; altrimenti
  * un nodo col nome del team) e gli altri bot sotto. `fuori`: i collegamenti fuori regola, per coppia.
  */
-function alberoDi(q, { diBot, tra, recente, lead }) {
+function alberoDi(q, { diBot, tra, lead }) {
   const G = T.gerarchia
   const posti = postiDi(q), perId = new Map(q.bot.map((b) => [b.id, b]))
   const livelli = q.gerarchia ? q.gerarchia.livelli : null
   const conCapi = (b, capi) => {
     const posta = capi.flatMap((n) => tra(b.nome, n))
-    return { sopra: capi, msg: posta.length, vivo: recente(posta) }
+    // Il filo verso chi sta sopra è blu solo finché questo bot lavora. Finito il lavoro, anche un messaggio
+    // degli ultimi 15 minuti lascia il filo fermo.
+    return { sopra: capi, msg: posta.length, vivo: statoBot(b)[0] === 'lavoro' }
   }
   const team = teamDelQuadro(q).map((t) => {
     const suoi = t.bot.map((id) => perId.get(id)).filter(Boolean)
@@ -1286,8 +1288,8 @@ function disegno(f, largo, vista = {}) {
 /**
  * L'albero dei team: chi usa il pannello in cima, un riquadro per team, e dentro ogni bot appeso ai bot a cui
  * riporta (o, senza gerarchia, allo snodo del team). I fili sono quelli del diagramma a un centro solo (`filoAcceso`):
- * fermi e tratteggiati di solito; accesi, coi trattini che scorrono verso chi riceve, quando c'è movimento. Blu tra due
- * bot che si sono scritti negli ultimi 15 minuti, e da chi usa il pannello a un team il cui capo lavora; ambra, dal
+ * fermi e tratteggiati di solito; accesi, coi trattini che scorrono verso chi riceve, quando c'è movimento. Blu solo
+ * verso un bot che sta lavorando adesso (un messaggio recente, a lavoro finito, non basta), e da chi usa il pannello a un team il cui capo lavora; ambra, dal
  * team verso chi usa il pannello, quando chi gli riporta lo aspetta. I riquadri dei team e i fili stanno nello strato
  * sotto il disegno, così un filo acceso passa sopra il riquadro del team e sotto le carte.
  * Quello che è fuori regola non è una linea sempre a vista: chi ha scavalcato porta un cartellino rosso sull'angolo
@@ -1363,7 +1365,7 @@ function albero(f, largo, vista = {}) {
         for (const [nome, p] of capi) {
           const giu = p.y + A.bot / 2, sopra = y - A.bot / 2
           const punti = i - p.i <= 1 ? [[p.x, giu], [p.x, sopra - 13], [nd.x, sopra - 13], [nd.x, sopra - 2]] : [[p.x, giu], [p.x, su + b.linee[p.i + 1].y - 13], [canale, su + b.linee[p.i + 1].y - 13], [canale, sopra - 13], [nd.x, sopra - 13], [nd.x, sopra - 2]]
-          filo(punti, nd.vivo ? 'vivo' : 'fermo', info(`${nd.nome} → ${nome}`, G.treeReportsTo(nome), nd.msg ? T.hover.today(plurale(nd.msg, ...T.n.message)) : '', nd.vivo ? T.hover.active15 : ''), nd.msg)
+          filo(punti, nd.vivo ? 'vivo' : 'fermo', info(`${nd.nome} → ${nome}`, G.treeReportsTo(nome), nd.msg ? T.hover.today(plurale(nd.msg, ...T.n.message)) : '', nd.vivo ? T.diagramma.legend.active : ''), nd.msg)
         }
         const breve = l.w < 96 ? nd.stato[1].replace(T.stato.workersBusy, l.w < 80 ? T.stato.working : T.stato.workersBusy).replace(T.stato.waitingOnYou, T.stato.forYou) : nd.stato[1]
         const rigaLeggi = nd.leggi ? { t: nd.leggi === 1 ? T.stato.toRead : T.stato.nToRead(nd.leggi), k: 'leggi' } : null
@@ -2163,7 +2165,7 @@ function avatar(p, stanza, id, dati) {
 /**
  * La mappa in uno dei due tagli. Sotto, le stanze: muri, cartellino, porta in basso, pavimento, divano.
  * In mezzo, gli impulsi dei messaggi: una luce che corre tra un bot e gli agenti con cui parla (il bot che tiene la coda e un
- * bot che si sono scritti negli ultimi 15 minuti, un bot e un suo worker al lavoro). Sopra, gli avatar.
+ * bot che sta lavorando adesso, un bot e un suo worker al lavoro). Un messaggio recente, a lavoro finito, non accende niente. Sopra, gli avatar.
  */
 function mappa(stanze, largo, dati) {
   const id = largo ? 'ml' : 'ms'
@@ -2182,7 +2184,7 @@ function mappa(stanze, largo, dati) {
   const capo = f.diTutti ? null : deiBot.get(String(f.lead).toLowerCase())
   for (const b of f.bot) {
     const suo = deiBot.get(b.nome.toLowerCase())
-    if (capo && suo && b.vivo) fili.push([capo, suo, 'vivo', `${f.lead} ↔ ${b.nome}`, T.ufficio.msgActive(plurale(b.msg, ...T.n.message))])
+    if (capo && suo && b.vivo) fili.push([capo, suo, 'vivo', `${f.lead} ↔ ${b.nome}`, T.diagramma.legend.active])
   }
   for (const b of dati.q.bot) {
     const suo = deiBot.get(b.nome.toLowerCase())
