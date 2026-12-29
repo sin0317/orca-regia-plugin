@@ -1,244 +1,244 @@
 # Regia
 
-A control room for your [Orca](https://github.com/stablyai/orca) bots, in a panel of the right sidebar. It answers four questions without opening a chat: what is waiting on you, what is in the queue, who is working on what, and how work flows between bots, workers and pull requests.
+一个给 [Orca](https://github.com/stablyai/orca) 机器人用的控制室，放在右侧栏的面板里。不用打开聊天就能看到四件事：什么在等你决定、队列里有什么、谁在做什么、工作如何在 Bot、Worker 和拉取请求之间流动。
 
-It only shows, with one exception you turn on yourself: if you pick a bot, or "the bot that asked", in the Queue's **Send choices to** menu, a click on an option of a question sends your choice to that bot (with "the bot that asked", the one whose item it is), once. With nobody picked (the default) it sends nothing, ever. It never writes to an agent or a terminal, never answers an item by itself, and never presses a permission for you. Any other click takes Orca to a chat, a terminal or a workspace; a click on a chat link opens that chat with `orca bot chats open` (see "What a click opens").
+它只展示，只有一个例外由你自己打开：如果你在队列的 **把选择发给** 菜单里指定了一个 Bot，或「发问的那个 Bot」，那么点击问题的某个选项会把你的选择发给那个 Bot（选「发问的那个 Bot」时发给事项所属的 Bot），只发一次。没指定任何人（默认）时，它什么都发不出去。它从不向智能体或终端写入，从不自己回答事项，也从不替你按权限。其他点击只会让 Orca 跳到某个聊天、终端或工作区；点聊天链接用 `orca bot chats open` 打开那个聊天（见「点击会打开什么」）。
 
-![The Overview: you at the top, the bot that holds the queue, the other bots, the agents they started and the pull requests](assets/overview-dark.webp)
+![总览：最上面是你，中间是拿着队列的 Bot，其他 Bot，它们启动的智能体，以及拉取请求](assets/overview-dark.webp)
 
-The pictures on this page are mock-ups: the panel itself, on invented bots and projects.
+本页图片是样张：面板本身，配的是虚构的 Bot 和项目。
 
-## What you get
+## 你会得到什么
 
-| View | What it shows |
+| 视图 | 展示什么 |
 |---|---|
-| **Overview** | A diagram of who hands work to whom: you, the bots, the agents each bot started, the pull requests. Dashes flow toward whoever receives the work; amber means something waits on you. A bot that has something waiting on you and is working meanwhile says both ("working · 1 waiting on you"): its card stays amber, with a blue edge. Below it, one card per bot: what it is doing now, its open items, the agents it started, its next automation, the last thing it said. |
-| **Queue** | "Decide now": up to five items that wait on your answer, each question with its options as buttons (the recommended one marked). Then every open item in lanes, by priority and deadline. See "Choices" below for what a button does. |
-| **Flows** | The same diagram, and the recent messages between bots, coordinators and workers: subject and first line. |
-| **Office** | A map seen from above: one room per project, one avatar per bot and agent. A bot is one avatar however many chats it has, showing its most active one; the workers it started are agents of their own. Who is working sits at a desk, who waits on you has a question mark, who does both types with a question mark, the others rest on the couch. A click on an avatar opens its card, with the button for its chat or terminal. The list of before is one click away ("list"). |
-| **Hierarchy** | The teams your bots form, proposed from what the panel already reads and correctable by hand, and a builder for who reports to whom: levels you can drag, a level for each bot, and who may write to whom. “Apply to bots” sends each bot its rule, after a preview and your confirmation. Below, what is outside the rules right now. See "Teams and hierarchy". |
-| **Context** | Only with a state file that carries it (see "The optional state file"): bots and agents together, fullest context window first, with marks at 60% and 80%. Those the file has no number for are listed at the bottom with a dash. |
+| **总览** | 一张谁把工作交给谁的图：你、Bot、每个 Bot 启动的智能体、拉取请求。虚线流向接收工作的一方；琥珀色表示有事在等你。一个 Bot 既有事等你又在干活时，两样都写（「工作中 · 1 个等你处理」）：卡片仍是琥珀色，带蓝边。下面每个 Bot 一张卡：现在在做什么、未完成事项、它启动的智能体、下一个自动化、它最后说的话。 |
+| **队列** | 「现在决定」：最多五件等你回答的事项，每个问题的选项做成按钮（推荐的会标出来）。然后是所有未完成事项，按优先级和截止时间分泳道。按钮做什么见下面「选择」。 |
+| **流转** | 同一张图，加上 Bot、编排者和 Worker 之间最近的消息：主题和第一行。 |
+| **办公室** | 俯视的地图：每个项目一间房，每个 Bot 和智能体一个化身。一个 Bot 不管有多少聊天只算一个化身，显示它最活跃的那个；它启动的 Worker 是独立的智能体。在干活的坐在桌前，有事等你处理的带问号，两样都有的也带问号，其余的在沙发上休息。点化身打开它的卡片，带通往聊天或终端的按钮。之前的列表点「列表」就出来。 |
+| **层级结构** | 你的 Bot 组成的团队——根据面板已读到的内容提议，可手动改——以及一个谁向谁汇报的搭建器：可拖动的层级、每个 Bot 所在层级、谁可以向谁写。点「应用到 Bot」会在预览并确认后把规则发给每个 Bot。下面列出此刻在规则之外的行为。见「团队与层级」。 |
+| **上下文** | 只在提供了带这些数据的状态文件时出现（见「可选的状态文件」）：Bot 和智能体放在一起，上下文窗口最满的在前，在 60% 和 80% 处有标记。文件里没有数字的列在最下面，用破折号表示。 |
 
-Above every view, a scoreboard counts the agents working now, then by provider (only providers with someone at work), and those waiting on you or failing. Hovering or pressing a number lists exactly those agents, and from there one click goes to the agent or to the Office already filtered. Providers are shown by the mark of the CLI the agent runs where the vendor's rules allow it (the `>_` of Codex, the mark of Grok CLI), and by a plain shape with the provider's name written next to it otherwise (Claude, Gemini). The name of the CLI is in the tooltip, and on top of an agent's card in the Office when its CLI has no mark of its own ("Claude Code", "Gemini CLI", "OpenCode"); when it is not known, or a provider's agents run more than one, the provider's name stays. See "CLI marks" below.
+每个视图上方都有计分板：正在工作的智能体数，然后按提供方分（只算有智能体在干活的），还有等你处理或出错的。悬停或点数字会列出这些智能体，从那里点一下就能到该智能体，或到已筛选好的办公室。提供方用智能体所运行的 CLI 的标志表示，若厂商规则允许（Codex 的 `>_`、Grok CLI 的标志）；否则用简单图形加提供方名字（Claude、Gemini）。CLI 的名字在悬停提示里，在办公室里若 CLI 没有自己的标志会写在智能体卡片上方（「Claude Code」「Gemini CLI」「OpenCode」）；不知道或一个提供方跑着不止一种 CLI 时，就显示提供方的名字。见「CLI 标志」。
 
-The header stays silent while everything arrives: a line appears only when a source stops answering. Long explanations sit behind "how to read this". A status bar item shows how many decisions wait ("Regia · 3 to decide · 1 today"), and a desktop notification tells you when something new is waiting; it is never repeated for the same thing.
+数据还在到达时页头保持安静：只有某个来源不再应答才出现一行提示。长解释都收在「怎么看这个」后面。状态栏有一条显示有多少个决定在等（「Regia · 3 个决定 · 今天 1 个」），桌面通知在有新东西等你时提醒；同一件事不会重复通知。
 
-If you run third-party code in an audit sandbox that writes status files (see "The audit sandbox" below), the panel shows it: "2 in sandbox" and "3 blocked" in the scoreboard, a lock on whoever is running something, a fenced **Sandbox** room in the Office that they walk into while the run goes, a red flash at every blocked attempt, and on a click the run itself, live, then its log. Without such a sandbox none of this appears.
+如果你在会写状态文件的审计沙盒里跑第三方代码（见「审计沙盒」），面板会显示：计分板里的「2 个在沙盒」「3 个被拦」，正在跑东西的人身上有把锁，办公室里有一间隔出来的**沙盒**房，运行时它们走进去，每次被拦的尝试都会红闪一下，点一下能看到跑的本身，实时，然后是日志。没有这样的沙盒时这些都不出现。
 
-The panel updates by itself every few seconds, follows Orca's light or dark theme, and stops its animations when your system asks to reduce motion. Its colours come in four templates, picked in the **[ prefs ]** box of the top bar (see "Colors" below).
+面板每隔几秒自己更新，跟随 Orca 的明暗主题，系统要求减少动态时会停掉动画。配色有四套模板，在顶栏的 **[ prefs ]** 里选（见「配色」）。
 
 | | |
 |---|---|
-| ![The Queue: three decisions to take now, then every open item in lanes by project](assets/queue-dark.webp) | ![The Office in the light theme: a map with one room per project and an avatar per agent](assets/office-light.webp) |
-| ![The Overview in the light theme](assets/overview-light.webp) | ![The Queue in the light theme](assets/queue-light.webp) |
+| ![队列：三个现在要做的决定，然后是按项目分泳道的所有未完成事项](assets/queue-dark.webp) | ![浅色主题的办公室：地图，每个项目一间房，每个智能体一个化身](assets/office-light.webp) |
+| ![浅色主题的总览](assets/overview-light.webp) | ![浅色主题的队列](assets/queue-light.webp) |
 
-## Install
+## 安装
 
 ```sh
-orca plugin install cryptosecco/orca-regia-plugin --json
+orca plugin install sin0317/orca-regia-plugin --json
 ```
 
-Orca answers with what the plugin would be granted and a command to approve it. Read that list (it is the one below), then run the command it prints. To try it from a folder while you change it: `orca plugin dev load <folder> --json`.
+Orca 会告诉你插件会被授予什么权限，并给出批准用的命令。先读那份清单（就是下面那张表），再运行它打印的命令。想在改动时从文件夹直接试：`orca plugin dev load <folder> --json`。
 
-Needs Orca 1.4.259 or newer. This copy starts in Simplified Chinese (zh-CN) until you pick EN; a finished result that is still unread is marked 要读, separate from what is waiting on you.
+需要 Orca 1.4.259 或更新版本。这份副本默认用简体中文（zh-CN），直到你切到 EN；Bot 已经说完但还没打开的结果记作「要读」，和「等你处理」分开。
 
-## With a paired Orca server
+## 配合配对的 Orca 服务器
 
-If Orca on this computer is the window and a paired Orca server holds your bots and projects, the plugin can read the server too. **It is off until you turn it on.** When Orca knows a paired server, a **Paired servers** menu appears at the bottom of the Overview: off (the default), every one, or one of them. The pick is kept in the plugin's own storage; picking sends nothing to any bot. While it is off, the bots of a server are listed with nothing about them, and the plugin asks the server nothing itself, except when you click one of its bots (see below). A bot or an agent that lives on a server carries a small server mark next to its name, on its card and on its avatar.
+如果你这台电脑上的 Orca 只是窗口，Bot 和项目在配对的 Orca 服务器上，插件也能读那台服务器。**默认关闭，打开才生效。** 当 Orca 知道有配对服务器时，总览底部会出现 **配对服务器** 菜单：关（默认）、全部、或其中某台。选择存在插件自己的存储里；选它不会给任何 Bot 发东西。关闭时，服务器上的 Bot 会被列出来但不带任何细节，插件也不会自己去问服务器，除非你点了它的某个 Bot（见下）。住在服务器上的 Bot 或智能体，名字旁、卡片上和化身上都有一个小服务器标记。
 
-With a server picked, the plugin runs the same read commands against it (`--environment <name>`): a bot's items, work and chats from the server the bot lives on, and workspaces, messages, orchestration workers and automations from this computer and from every server picked, joined. The effort of orchestration workers (`orchestration worker-show`) is asked on this computer only: a server's workers show their platform and model without it. Which servers exist it learns from Orca's CLI (`bot list`, and what `worktree ps` says it left out). A bot of a server with the same name as one of yours is told apart by the server mark.
+选了服务器后，插件对它会运行同一批只读命令（`--environment <name>`）：Bot 的事项、工作、聊天从 Bot 所在的服务器读，工作区、消息、编排 worker 和自动化则把本机和所有选中的服务器合起来。编排 worker 的推理强度（`orchestration worker-show`）只在点这台电脑上问：服务器上的 worker 显示平台和模型，不显示强度。有哪些服务器，插件从 Orca 的 CLI 得知（`bot list`，以及 `worktree ps` 说明它漏掉的）。服务器上的 Bot 和你的 Bot 同名时，靠服务器标记区分。
 
-- **What you click about a bot of a server goes to that server, or nowhere.** The question is read again there and your choice is sent there, and only to a bot on the same computer as the item: an item's number means something only where the item is. Otherwise nothing is sent and the card says why. A click that opens a chat or a tab opens the server's own, never one of this computer with the same path. Orca's workspace list often leaves paired servers out: the id to open comes from that server's `worktree ps`, and never leaves the worker. A git worktree of a server, which Orca does not open yet, opens its bot's home instead, and the panel says so. A click on a bot of a server opens its chat also while that server is off in the menu: the worker then asks that one server for its tabs (`worktree ps`), once, to find the bot's home.
-- **A server that does not answer** is named in the header once it has been silent for a minute; one that never answered since the panel started is named at once. Its bots and what they had stay on screen as they were last read, marked “not updated” from the first missed read, and it is not asked again for a minute, or until Orca's bot list finds it again ("refresh" asks it anyway). Silent means its own lists (workspaces, messages, workers, automations) did not answer, or it cannot be reached. One slow read about one bot (a bot with hundreds of chats) is not silence: that bot and that read are skipped for a minute, and the rest of the server is read as usual. A choice already sent to it is remembered meanwhile, and a question you were already told about does not notify you again when the server comes back. If the panel starts while the server is silent, there is nothing read yet to keep.
-- A command to a server crosses the network, so those run up to six at a time; commands to this computer still run one after another. Each read of a round is given 30 seconds; after the first one that runs out, the rest of that round to the same computer gets 10. A round that takes long is not a stopped one: "Not updating" shows only when no new picture has come for 30 seconds plus twice the time the last round took, five minutes at most.
-- Not shown for a server's bots: their pictures, which are files on the server.
+- **点服务器上的 Bot 触发的操作，要么发到那台服务器，要么不发。** 问题会在那台重新读，选择也发到那台，而且只发给与事项在同一台电脑上的 Bot：事项的编号只在它所在的地方有意义。否则什么都不发，卡片上写明原因。点开聊天或标签页打开的是服务器自己的，绝不会打开本机同路径的。Orca 的工作区列表经常漏掉配对服务器：要打开的 id 来自那台服务器的 `worktree ps`，而且绝不离开 worker。服务器上的 git 工作树 Orca 还打不开，这时改为打开该 Bot 的主聊天，面板会说明。即使服务器在菜单里关着，点它的 Bot 仍会打开聊天：worker 会为此只向那一台服务器问一次标签页（`worktree ps`）来找 Bot 的主聊天。
+- **不应答的服务器**沉默一分钟后会在页头点名；面板启动以来从没应答过的立刻点名。它的 Bot 和之前读到的内容留在屏幕上，从第一次漏读起标「未更新」，并且一分钟内不再问它，除非 Orca 的 `bot list` 又找到了它（「刷新」会立刻再问）。沉默指它自己的列表（工作区、消息、worker、自动化）没应答，或者连不上。关于某个 Bot 的一次慢读（聊天特别多的 Bot）不算沉默：那个 Bot 和那次读被跳过一分钟，服务器其余照常读。在此期间已经发给它的选择会被记住，之前已经通知过的问题在服务器恢复后不会再通知一遍。如果面板启动时服务器就在沉默，没有已读到的内容可保留。
+- 发往服务器的命令要过网络，所以最多六个同时跑；发给本机的命令仍一个接一个。每轮里每次读限 30 秒；第一次超时之后，这一轮发往同一台电脑的其余读限 10 秒。一轮跑得久不等于停了：「未更新」只在 30 秒加上上一轮耗时两倍（最多五分钟）都没有新画面时出现。
+- 服务器上的 Bot 不显示图片：图片是服务器上的文件。
 
-## Platform and model
+## 平台和模型
 
-Agents, bots, their workers and the Queue's items carry a small label with what they run on, such as "Claude · Opus 5.5"; the exact id and the effort are in the tooltip. The **platform and model** section of the **[ prefs ]** box, in the top bar, turns the labels off or makes them long ("Claude Code · claude-opus-5-5 · effort xhigh"). The model comes from the optional state file, or from Orca for orchestration workers. When neither says, the label shows the platform alone: nothing is guessed.
+智能体、Bot、它们启动的 worker 和队列里的事项都带一个小标签，写它跑在什么上，比如「Claude · Opus 5.5」；确切的 id 和推理强度在悬停提示里。顶栏 **[ prefs ]** 里的**平台和模型**一节可以关掉标签，或者让它们变长（「Claude Code · claude-opus-5-5 · effort xhigh」）。模型来自可选的状态文件，编排 worker 的来自 Orca。两处都没有时，标签只显示平台：不猜。
 
-## Colors
+## 配色
 
-The **colors** section of the **[ prefs ]** box, in the top bar, picks the panel's colour template. The change shows at once, without reloading the panel.
+顶栏 **[ prefs ]** 里的**配色**一节用来选面板的配色模板。切换立刻生效，不用重载面板。
 
-- **Classic** (the default): the dark terminal look of the pictures above, on light paper when Orca is light.
-- **Orca**: the colours of Orca around the panel. It reads the theme variables Orca passes to its panels, so it follows Orca's light or dark theme and any change to it, live; the status colours are Orca's own.
-- **Terminal**: green phosphor on a dark screen, whatever Orca's theme.
-- **High contrast**: black on white, or white on black when Orca is dark; text at 7:1 or more, for bright light.
+- **经典**（默认）：上面图片里那种深色终端观感，Orca 是浅色时用浅色底。
+- **Orca**：面板周围用 Orca 的配色。它读取 Orca 传给面板的主题变量，所以实时跟随 Orca 的明暗主题及其变化；状态色也直接用 Orca 自己的。
+- **终端**：深色屏幕上绿磷光，不管 Orca 什么主题。
+- **高对比**：白底黑字，或 Orca 为深色时黑底白字；文字对比度 7:1 或更高，给强光下用。
 
-Text keeps a contrast of at least 4.5:1 (WCAG AA) in Orca, Terminal and High contrast, and in Terminal and High contrast the red, amber, green and blue of the states stay apart with the common colour blindnesses too. The pick is kept in the plugin's own storage, like the other preferences in that box; it is not a setting, so it adds nothing to what you approved.
+文字在 Orca、终端和高对比下对比度至少 4.5:1（WCAG AA），终端和高对比下状态用的红、琥珀、绿、蓝在常见色盲下也能彼此区分。选择像那个框里其他偏好一样存在插件自己的存储里；它不是设置项，所以不会增加你需要批准的东西。
 
-## What it is allowed to do
+## 它被允许做什么
 
-It is a full-access plugin (`trusted-worker`): part of it is Node code that runs with your user account. It has to be, because Orca's plugin API has no way to list bots, their items or the messages between agents; the plugin gets those by running Orca's own CLI (`orca`; on Linux `orca-ide`).
+它是全权限插件（`trusted-worker`）：其中一部分是在你的用户账号下运行的 Node 代码。必须如此，因为 Orca 的插件 API 没有办法列出 Bot、它们的事项或智能体之间的消息；插件通过运行 Orca 自己的 CLI（`orca`；Linux 上是 `orca-ide`）拿到这些。
 
-It asks Orca for six capabilities:
+它向 Orca 要六项能力：
 
-| Capability | Used for |
+| 能力 | 用来做什么 |
 |---|---|
-| `workspace:read` | listing workspaces, to take you to one on a click; hearing when one changes |
-| `agent:read` | hearing when an agent's status changes. The CLI is read on the plugin's own timer, so an event does not start a read of its own |
-| `workspace:write` | the click: show a workspace, focus a terminal, show the right sidebar. Nothing else is written |
-| `notifications:show` | the desktop notification; a setting turns it off |
-| `storage:own` | remembering which waits you were already told about, which lanes you collapsed, which bot receives your choices, which paired servers you read, the colour template and how platform and model show, which choices were already sent, the teams you corrected by hand and which bots were seen writing to each other, the hierarchy, and which bot was already sent which rule |
-| `settings:own` | reading the settings below |
+| `workspace:read` | 列出工作区，用于点击时跳过去；得知工作区变化 |
+| `agent:read` | 得知智能体状态变化。CLI 是按插件自己的定时器读的，所以事件不会单独触发一次读 |
+| `workspace:write` | 点击：显示工作区、聚焦终端、显示右侧栏。不写别的 |
+| `notifications:show` | 桌面通知；有设置可以关掉 |
+| `storage:own` | 记住已经通知过哪些等待、折叠了哪些泳道、哪个 Bot 接收你的选择、读了哪些配对服务器、配色模板以及平台和模型的显示方式、已发送过哪些选择、你手动改过的团队以及看到谁给谁写过、层级结构、已经给哪个 Bot 发过哪条规则 |
+| `settings:own` | 读取下面的设置 |
 
-### What it reads
+### 它会读什么
 
-- **The Orca CLI**, from a fixed list of ten read commands, one at a time except `worker-show`, which runs in the background, two at most at once: `bot list`, `bot item list`, `bot work list`, `bot chats`, `worktree ps`, `automations list`, `orchestration inbox`, `orchestration worker-list`, `orchestration worker-show --dispatch <id> --full` (in the background, once for each dispatch of this computer that `worker-list` lists with its agent, the 24 most recent at most, for the effort its worker was started with; never while platform and model are hidden in **[ prefs ]**), and `bot item show <number>` (only right before sending a choice). A bot enters a command only by its id; a dispatch only by the id `worker-list` gives it; a paired server only by its name or id, and only once you picked it in the **Paired servers** menu. On Linux the CLI is `orca-ide`; plain `orca` there is the GNOME screen reader, and the plugin never runs it.
-- **`~/.orca/bots/<bot>/bot.json`**, for the bot's id, name and avatar; and the bot's uploaded picture in that folder, if it has one (up to 1 MB, checked to be a real image, links refused).
-- **Orca's own mascot pictures**, from the Orca app on your machine, for bots that use one. The plugin does not ship them.
-- **Orca's own list of the bots on your paired servers, only when `bot list` shows a bot that lives on one.** The CLI lists those bots without their picture, and the bot's folder is on the server. The Orca app on this computer keeps the list for its sidebar in its local storage (`Local Storage/leveldb` in Orca's data folder, entries named `orca.bots.pairedHostList…`). The plugin reads those files as bytes (only `NNNNNN.log` and `NNNNNN.ldb`, up to 8 MB each), keeps the entries with that name, and takes each bot's id, name and avatar from them. Nothing else in that storage is decoded or kept. With no bot on a paired server, the folder is never opened.
-- **`~/orca/sandbox/`, only if that folder exists**: the status files in `attive/` (only `*.json`, up to 64 kB each, links refused) and, when you open a finished run, its log in `registri/` (only a `.log` file named by that run's status file, up to 512 kB). See "The audit sandbox". If the folder is not there, nothing in it is read or watched.
-- **Nothing else.** In particular, no file of your projects.
+- **Orca CLI**，固定十个只读命令，一次一个，除了 `worker-show` 在后台跑、最多同时两个：`bot list`、`bot item list`、`bot work list`、`bot chats`、`worktree ps`、`automations list`、`orchestration inbox`、`orchestration worker-list`、`orchestration worker-show --dispatch <id> --full`（后台，只对本机中 `worker-list` 带智能体列出的 dispatch、最多最近 24 个各跑一次，取 worker 启动时的推理强度；在 **[ prefs ]** 里隐藏平台和模型时绝不跑）、以及 `bot item show <number>`（只在发送选择之前）。Bot 只用它的 id 进入命令；dispatch 只用 `worker-list` 给它的 id；配对服务器只用它的名字或 id，而且只在你于**配对服务器**菜单里选过之后。Linux 上 CLI 是 `orca-ide`；那儿的裸 `orca` 是 GNOME 屏幕阅读器，插件绝不运行它。
+- **`~/.orca/bots/<bot>/bot.json`**，取 Bot 的 id、名字和头像；以及那个文件夹里 Bot 上传的图片，如果有的话（最大 1 MB，校验必须是真图片，拒绝链接）。
+- **Orca 自带的吉祥物图片**，从你机器上的 Orca 应用里取，给用这个的 Bot。插件本身不附带。
+- **Orca 自己那份配对服务器上的 Bot 名单，只在 `bot list` 显示出有 Bot 住在服务器上时读。** CLI 列这些 Bot 时不带图片，而 Bot 的文件夹在服务器上。这台电脑上的 Orca 应用把这份名单存在它侧栏用的本地存储里（Orca 数据文件夹下的 `Local Storage/leveldb`，条目名以 `orca.bots.pairedHostList` 开头）。插件把这些文件按字节读（只读 `NNNNNN.log` 和 `NNNNNN.ldb`，每个最大 8 MB），保留该名字的条目，从里面取每个 Bot 的 id、名字和头像。存储里别的什么都不解码、不保留。没有 Bot 在配对服务器上时，这个文件夹根本不会打开。
+- **`~/orca/sandbox/`，只在文件夹存在时**：`attive/` 里的状态文件（只读 `*.json`，每个最大 64 kB，拒绝链接），以及你打开已结束的运行时 `registri/` 里它的日志（只读该运行状态文件指名的 `.log`，最大 512 kB）。见「审计沙盒」。文件夹不在时，里面的东西不读也不看。
+- **别的什么都不读。** 特别是，不读你项目里的任何文件。
 
-Messages between agents are read whole by the worker and cut to subject and first line before anything is shown or stored. Prompts, tool input and terminal previews are dropped.
+智能体之间的消息由 worker 整条读取，在展示或存储之前先裁成主题和第一行。提示词、工具输入和终端预览都丢掉。
 
-### What it sends, and only when you ask
+### 它会发什么，只在你要它发的时候
 
-One command writes, and only when you picked a bot, or "the bot that asked", in the Queue's **Send choices to** menu and you click an option of a question: `orca orchestration send --from regia --to bot:<id> [--item <number>] --type status --subject "Regia · choice · item <number>" --body-file -`. It sends a status message to that bot (in the item's chat when the item is that bot's and that chat is not a group of bots', in its Home chat otherwise) with the item, the question, the option you clicked with its exact label, and the time. The text comes only from the item as Orca has it, read again a moment before; the message body goes on standard input, never on the command line. No capability covers this: it is the CLI the plugin already runs. For an item of a bot on a paired server the same command carries `--environment <server>` and runs there. See "Choices".
+只有一个命令会写，而且只在你在队列的 **把选择发给** 菜单里指定了 Bot 或「发问的那个 Bot」，并且点了某个问题的选项时：`orca orchestration send --from regia --to bot:<id> [--item <number>] --type status --subject "Regia · choice · item <number>" --body-file -`。它给那个 Bot 发一条状态消息（事项是那个 Bot 的且那个聊天不是 Bot 群聊时发到事项所在聊天，否则发到它的 Home 聊天），内容有事项、问题、你点的选项及其准确标签、时间。文本只来自 Orca 上此刻的事项，发送前一刻重新读；消息正文走标准输入，绝不放命令行。没有哪项能力覆盖这个：用的就是插件本来就跑的 CLI。配对服务器上 Bot 的事项，同一个命令带 `--environment <server>` 在那台跑。见「选择」。
 
-A second command writes, and only when you click **Apply to bots…** in the Hierarchy view, read the preview and confirm it: `orca orchestration send --from regia --to bot:<id> --type status --subject "Regia · hierarchy rules" --body-file -`, once for each bot that has a level. It sends that bot a status message in its Home chat with its rule: its team and level, who it reports to, who it must not write to directly, who reports to it. The body goes on standard input; the names in it are cut to one line each. A bot that already got the same rule is not sent it again (the plugin keeps a fingerprint of the last rule sent to each bot in its storage). It is a message, not a setting: Regia changes no file of any bot. See "Teams and hierarchy".
+第二个命令会写，只在你在层级结构视图点 **应用到 Bot…**、读了预览并确认之后：`orca orchestration send --from regia --to bot:<id> --type status --subject "Regia · hierarchy rules" --body-file -`，对每个有层级的 Bot 各发一次。它给那个 Bot 的 Home 聊天发一条状态消息，写它的团队和层级、向谁汇报、不能直接给谁写、谁向它汇报。正文走标准输入；里面的名字各裁成一行。规则没变的 Bot 不会再发（插件在存储里保留每个 Bot 上次收到的规则的指纹）。这是消息，不是设置：Regia 不改任何 Bot 的文件。见「团队与层级」。
 
-### What a click opens
+### 点击会打开什么
 
-A click on an agent, a workspace or a terminal goes through Orca's plugin API (`terminal.focus`, `workspace.open`). A click on a chat link ("open chat", "answer in <bot>'s chat", a bot in the Office or in the diagram) runs one more command of the fixed list, and only then: `orca bot chats open <chat id> --bot <bot id> --focus`. It gives that chat its tab in the bot's workspace again, also when Orca had closed it, and brings it to the front. It sends nothing to the bot. The bot's id comes from `bot list`, the chat id from `bot chats` (the bot's Home chat) or from the item you are answering; each must have the shape of an id, or the command does not run. For a bot on a paired server the command carries `--environment <server>`, and the bot's workspace is opened too. If Orca does not have the command yet (it is missing from older versions), refuses or does not answer within 10 seconds, the click opens the bot's workspace as it did before 0.9.7, and a note on screen says why.
+点智能体、工作区或终端走 Orca 的插件 API（`terminal.focus`、`workspace.open`）。点聊天链接（「打开聊天」「在 <bot> 的聊天里回答」、办公室或图里的 Bot）会多跑固定列表里的一条命令，且只在这时跑：`orca bot chats open <chat id> --bot <bot id> --focus`。它在 Bot 的工作区里重新给那个聊天一个标签页（Orca 关掉过也开回来）并置前。它不给 Bot 发任何东西。Bot 的 id 来自 `bot list`，聊天 id 来自 `bot chats`（Bot 的 Home 聊天）或你正在回答的事项；两者都必须符合 id 的形状，否则命令不跑。配对服务器上的 Bot，命令带 `--environment <server>`，同时打开 Bot 的工作区。如果 Orca 还没有这条命令（旧版本没有）、拒绝或 10 秒内没应答，点击就按 0.9.7 之前的做法打开 Bot 的工作区，屏幕上会写原因。
 
-### What it never does
+### 它绝不做什么
 
-- No network of its own: it makes no request to any server, and Orca's panel frame has no network anyway. Orca's CLI talks to your paired Orca servers when it lists bots; the plugin asks it to read them, or to send them a choice, only for the servers you pick.
-- No telemetry, analytics or tracking of any kind.
-- No dependencies: no package is installed, nothing is downloaded, there is no build step.
-- No writing outside its own storage in Orca. It creates and changes no file.
+- 自己没有网络：不向任何服务器发请求，Orca 的面板框架本来也没有网络。Orca 的 CLI 列 Bot 时会连你配对的 Orca 服务器；插件只让你选过的服务器被读，或被发选择。
+- 没有任何遥测、分析或追踪。
+- 没有依赖：不装包、不下载、没有构建步骤。
+- 不在它在 Orca 里的存储之外写东西。不创建也不修改任何文件。
 
-## Settings
+## 设置
 
-Everything works with nothing set. Settings → Plugins → Regia:
+什么都不设也能用。设置 → 插件 → Regia：
 
-| Setting | Default | What it does |
+| 设置 | 默认 | 作用 |
 |---|---|---|
-| **Bot that holds the queue** | empty | If one bot orchestrates the others, write its name or id: the Queue becomes that bot's items, in lanes by project. Empty: the Queue shows the open items of every bot, in one lane per bot. |
-| **Read priority and project from item titles** | on | See "Titles" below. Off: titles are shown as they are. |
-| **Project order** | empty | Project names separated by commas, in the order you want their lanes. Others follow alphabetically. |
-| **Animations** | follow the system | "Off" stops them always. |
-| **Notify when something new is waiting on you** | on | |
-| **Slow refresh, in seconds** | 20 | While the panel is open, the queue, agent states and messages are re-read 4 seconds after the previous read ends; everything else in turns, and this is about how long a full turn takes (10 to 300; longer when a read takes long). With no panel open the CLI is read once a minute, so the status bar and notifications can lag by up to a minute; opening the panel reads again at once. Where the CLI is slow the pauses grow, so that Regia leaves it free for your agents: with the panel open the pause is at least as long as the read before it, and with no panel open nine times as long, so the status bar and notifications can lag by up to five minutes. |
-| **Bots not there yet** | empty | Names shown dashed in the diagram until a bot with that name exists. |
-| **State file (optional)** | empty | See "The optional state file" below. Empty: off. |
-| **Orca CLI executable** | empty | Only if the CLI is somewhere unusual. Empty: the CLI of the Orca app on this machine, then the PATH (`orca`; on Linux `orca-ide`, because a plain `orca` there is the GNOME screen reader and the plugin never runs it). |
+| **拿着队列的 Bot** | 空 | 如果有一个 Bot 在编排其他 Bot，写它的名字或 id：队列就变成那个 Bot 的事项，按项目分泳道。空：队列显示每个 Bot 的未完成事项，一个 Bot 一条泳道。 |
+| **从事项标题读取优先级和项目** | 开 | 见下面「标题」。关：标题原样显示。 |
+| **项目顺序** | 空 | 项目名用逗号分开，按你要的泳道顺序。其余按字母排在后面。 |
+| **动画** | 跟随系统 | 「关闭」始终停掉。 |
+| **有新的事等你决定时通知** | 开 | |
+| **慢刷新，秒** | 20 | 面板打开时，队列、智能体状态和消息在上一轮读完 4 秒后重读；其余轮流读，这个值大约是完整一轮的秒数（10 到 300；读得慢时更长）。没有面板打开时 CLI 每分钟读一次，所以状态栏和通知最多滞后一分钟；打开面板会立刻重读。CLI 慢的时候间隔会拉长，让 Regia 把它让给智能体：面板打开时间隔至少等于上一次读的耗时，没有面板时是它的九倍，所以状态栏和通知最多可能滞后五分钟。 |
+| **还没出现的 Bot** | 空 | 名字用逗号分开。Orca 里还没有同名 Bot 时，图里用虚线显示。 |
+| **状态文件（可选）** | 空 | 见下面「可选的状态文件」。空：关闭。 |
+| **Orca CLI 可执行文件** | 空 | 只在 CLI 在特别的地方时才填。空：用这台机器上 Orca 应用的 CLI，然后找 PATH（`orca`；Linux 上是 `orca-ide`，因为那儿的裸 `orca` 是 GNOME 屏幕阅读器，插件绝不运行它）。 |
 
-### Choices
+### 选择
 
-In the Queue every option of a question is a button, one per line, with the recommended one marked. An item with several questions gets one group of buttons per question.
+队列里每个问题的每个选项都是一个按钮，一行一个，推荐的会标出来。有多个问题的事项，每个问题一组按钮。
 
-The bot that receives your choices is picked in the Queue, in the **Send choices to** menu under "Decide now": nobody (the default), the bot that asked, or one of your bots. The pick is kept in the plugin's own storage; picking a bot sends nothing.
+接收你选择的 Bot 在队列里「现在决定」下面的 **把选择发给** 菜单里选：没有人（默认）、发问的那个 Bot、或你的某个 Bot。选择存在插件自己的存储里；选 Bot 本身不发任何东西。
 
-- **Nobody picked (the default).** Nothing is sent. A click marks your choice on the card, copies the answer to the clipboard when the panel is allowed to ("Item 12: One more review round"), and opens the chat of the bot that asked, where you paste or write it.
-- **A bot picked.** A click sends your choice to that bot as a status message, once: the item, the question, the option with its exact label, the time. The plugin first reads the item again; if the question changed or the item no longer waits on you, nothing is sent and the card says so. While it goes out and afterwards the buttons of that question are off; the card shows "Sending…", then "✓ Sent to <bot> at 10:42", or "Not sent: <why>" and you can try again. A choice is remembered (in the plugin's storage) until the item stops waiting on you or asks something else, so a double click, a second panel or a restart never sends it twice. The card stays until the bot updates the item.
-- **The bot that asked.** The same, but each choice goes to the bot whose item it is: a choice on Atlas's item to Atlas, one on Sage's item to Sage. Use it when several bots ask you things and each keeps its own items. With paired servers read, an item of a server goes to its bot on that server.
-- **Where the message lands.** A choice on the receiving bot's own item goes to the item's chat. When that chat belongs to a group of bots, which takes mail only from its members, it goes to the bot's Home chat instead, with the item's number in the subject and the body. A choice on another bot's item goes to the receiving bot's Home chat, with the owner named.
-- **Create bot cards.** When an item that waits on you mentions a Create bot card and has no options of its own, the Queue shows a note on it: Orca draws that card only in the bot's chat, so the note's button opens that bot in Orca, like the item's own link. The chat's title is a hint, not a promise: the card is in the chat the bot posted it from. The proposed bot's name is shown only when the text gives it with `--name` or in bold right after "proposed"; the note is found by its English words.
-- It is up to the bot to record the choice on the item; Orca gives plugins no way to answer an item for you. Nothing is ever chosen for you, not even the recommended option.
-- A question you can answer with several options sends each option on its own.
+- **没指定人（默认）。** 什么都不发。点击会在卡片上标出你的选择，面板允许时把答案复制到剪贴板（「事项 12：再审查一轮」），并打开发问那个 Bot 的聊天，你在那里粘贴或写下。
+- **指定了 Bot。** 点击会以状态消息把选择发给那个 Bot，只发一次：事项、问题、带准确标签的选项、时间。插件先重读该事项；问题变了或事项不再等你处理，就什么都不发，卡片上会说明。发送中和之后，该问题的按钮会禁用；卡片先显示「发送中…」，然后「✓ 已于 10:42 发给 <bot>」，或「未发送：<原因>」并且可以重试。选择会被记住（存在插件存储里），直到事项不再等你处理或问的是别的事，所以双击、开第二个面板或重启都不会重复发。卡片会保留到 Bot 更新该事项。
+- **发问的那个 Bot。** 同上，但每个选择发给事项所属的 Bot：Atlas 的事项上的选择发给 Atlas，Sage 的发给 Sage。多个 Bot 都来问你、各自管自己的事项时用它。读了配对服务器时，服务器上事项发给那台服务器上的 Bot。
+- **消息发到哪。** 接收 Bot 自己事项上的选择发到该事项的聊天。如果那个聊天是 Bot 群聊（它只收成员的邮件），改发到 Bot 的 Home 聊天，主题和正文里带事项编号。别的 Bot 事项上的选择发到接收 Bot 的 Home 聊天，并写明事项的主人。
+- **创建 Bot 卡片。** 等你处理的事项提到 Create bot 卡片且自己没有选项时，队列在它上面显示一条提示：Orca 只在 Bot 的聊天里画那张卡片，所以提示的按钮会在 Orca 里打开那个 Bot，和事项自己的链接一样。聊天标题只是线索，不是保证：卡片在 Bot 发它的那个聊天里。只在文本用 `--name` 给出名字、或在「proposed」后紧跟粗体名字时，才显示提议的 Bot 名；提示按英文词来找。
+- 选择要不要记到事项上取决于 Bot；Orca 没有给插件替你回答事项的接口。绝不会替你做选择，哪怕推荐项也不行。
+- 可以用多个选项回答的问题，每个选项单独发送。
 
-### Teams and hierarchy
+### 团队与层级
 
-**Teams.** With more than one team the Overview groups the bot cards by team, the Office splits the bots' room into one per team, and the diagram becomes a tree with one frame per team instead of a single centre. Orca's CLI does not say which team a bot belongs to, so the panel proposes the teams from what it already reads, strongest signal first:
+**团队。** 有多个团队时，总览按团队给 Bot 卡片分组，办公室里把 Bot 的房间按团队分成几间，图变成一棵树，每个团队一个外框，而不是一个中心。Orca 的 CLI 不说 Bot 属于哪个团队，所以面板根据它已读到的内容提议团队，信号从强到弱：
 
-1. bots that are members of the same group chat in Orca (`bot chats` lists it for each member);
-2. bots that wrote to each other (the connected groups of `orchestration inbox`; only mail between two bots counts);
-3. bots with a workspace in the same project (`worktree ps`);
-4. bots left alone stay with the other lone bots of the same computer.
+1. 在 Orca 里是同一个群聊成员的 Bot（`bot chats` 对每个成员都列出它）；
+2. 互相写过的 Bot（`orchestration inbox` 的连通组；只有 Bot 之间的邮件才算）；
+3. 工作区在同一项目里的 Bot（`worktree ps`）；
+4. 落单的 Bot 和同一台电脑上其他落单的 Bot 待在一起。
 
-A weaker signal brings a lone bot into a team but never merges two teams. The bots are split only on strong evidence: at least one group chat, or at least two sets of bots that write among themselves and not to each other. One orchestrator writing to some of the bots, a shared project or a second computer separates nobody: then there is one team, "All bots", and the panel looks as it did before teams existed. Who wrote to whom is remembered in the plugin's storage, because the CLI only returns the last 40 messages and teams would otherwise dissolve by themselves. In the **Hierarchy** view you can rename a team and move a bot to another team or to a new one: a team you touched is yours, and the proposal no longer changes it. "back to the proposal" forgets the corrections.
+弱信号可以把落单的 Bot 拉进团队，但绝不合并两个团队。只有强证据才拆分 Bot：至少一个群聊，或者至少两群 Bot 各自内部互相写、彼此不写。一个编排者写给其中一些 Bot、共用一个项目或第二台电脑都不分开任何人：那时只有一个团队「所有 Bot」，面板和没有团队功能之前一样。谁给谁写过记在插件存储里，因为 CLI 只返回最近 40 条消息，否则团队会自己散掉。在**层级结构**视图里可以给团队改名，把 Bot 挪到别的团队或新团队：你动过的团队归你，提议不再改它。「回到提议」会忘掉这些修改。
 
-**Hierarchy.** "Start from 3 levels" gives Owner › Lead › Worker, with one lead per team (the bot that holds the queue if it is in that team, otherwise the one that exchanged most mail inside the team). The first level is you. Drag a bot onto a level, or pick the level in the bot's menu; drag a level or use its arrows to reorder; add, rename and remove levels (two to eight). A bot reports to the bots of its own team on the level above it. Three rules say who may write to whom: whether a bot may write above the level it reports to, whether bots on the same level of a team may write to each other, and whether between teams every bot, only the leads, or nobody writes. The diagram draws the tree, and the hierarchy is saved in the plugin's storage.
+**层级。** 「从 3 层开始」给出 所有者 › 负责人 › Worker，每个团队一个负责人（拿着队列的 Bot 如果在这个团队就是它，否则是团队内邮件往来最多的那个）。第一层是你。把 Bot 拖到某一层，或在 Bot 的菜单里选层；拖动某一层或用箭头调顺序；增删改名层级（2 到 8 层）。Bot 向它同团队里它上一层的 Bot 汇报。三条规则规定谁能写给谁：Bot 能不能写给它汇报层之上的层；同一团队同一层的 Bot 之间能不能互写；团队之间是全部、只有负责人、还是谁都不写。图会画出这棵树，层级存在插件存储里。
 
-**Outside the rules.** Two things are flagged, in red in the diagram, in a list in the Hierarchy view, with the count on its tab and one desktop notification for each new one: a bot that has an open question for you while it should go through its lead, and a message between two bots that may not write to each other (only messages that arrived after the hierarchy was last saved). This is what the panel can see: Orca does not enforce the hierarchy, and mail the CLI no longer lists is not checked.
+**规则之外。** 有两点会被标出来——图里标红、层级结构视图里列一张表、在它的标签页上计数、每个新情况发一条桌面通知：Bot 明明该走它负责人却直接向你发问；两个不允许互写的 Bot 之间有了消息（只算上次保存层级之后到达的）。这是面板能看到的部分：Orca 不强制执行层级，CLI 不再列出的邮件也查不到。
 
-**Apply to bots.** Defining the hierarchy sends nothing. The button shows the message each bot would get; "Send" then sends them, one per bot, once. Change the hierarchy and only the bots whose rule changed are sent a new one, after a new preview. The command is in "What it sends, and only when you ask". A bot on a paired server gets its rule only while that server is turned on in **Paired servers**.
+**应用到 Bot。** 定义层级本身不发任何东西。按钮会显示每个 Bot 将收到的消息；点「发送」才发，每个 Bot 一条、各一次。改了层级后，只有规则变了的 Bot 会在重新预览后收到新规则。命令见「它会发什么，只在你要它发的时候」。配对服务器上的 Bot 只在那台服务器在**配对服务器**里打开时才收规则。
 
-### Titles
+### 标题
 
-If you (or the bot that keeps your queue) write item titles like this, the Queue sorts them by priority and deadline and groups them by project:
+如果你（或管你队列的那个 Bot）把事项标题写成这样，队列会按优先级和截止时间排序，并按项目分组：
 
 ```text
-🔴 Website · Approve the pricing page · ⏰ 24/12 17:00
+🔴 官方网站 · 批准定价页 · ⏰ 24/12 17:00
 ```
 
-| Part | Meaning |
+| 部分 | 含义 |
 |---|---|
-| the dot | 🔴 today or overdue, 🟠 within 3 days, 🟡 this week, ⚪ whenever |
-| `Website` | the project, up to the first `·` |
-| `⏰ 24/12 17:00` | an optional deadline: day/month, and optionally the time. `⏰ 24/12` means by the end of that day |
+| 圆点 | 🔴 今天或已逾期，🟠 三天内，🟡 本周，⚪ 不急 |
+| `官方网站` | 项目，到第一个 `·` 为止 |
+| `⏰ 24/12 17:00` | 可选的截止：日/月，可选带时间。`⏰ 24/12` 表示当天结束前 |
 
-A deadline of today, or one already passed, moves the item to the top whatever its dot says. A title written any other way is left exactly as it is, with no priority and no project: nothing is guessed. Dates are day first, then month.
+截止是今天或已经过去的，不管圆点是什么都排到最前。其他写法的标题原样保留，没有优先级也没有项目：不猜。日期先是日再是月。
 
-### The audit sandbox
+### 审计沙盒
 
-There is no setting for it. At every round the worker looks whether `~/orca/sandbox/` exists; if it does not, that is the end of it: no file is read, no folder is watched, and the panel shows no room, lock, count or error about it.
+没有设置项。每一轮 worker 看 `~/orca/sandbox/` 在不在；不在就到此为止：不读任何文件，不看任何文件夹，面板上也没有相关的房间、锁、计数或报错。
 
-If it exists, the worker reads, and only reads, what a sandbox tool keeps there while it runs third-party code:
+如果存在，worker 会读（且只读）沙盒工具跑第三方代码时放在那里的东西：
 
-- `attive/<id>.json`, one per run in progress, removed when the run ends. `<id>` is `<yyyymmdd-hhmmss>-<name>-<pid>` and must match the `id` field. Fields: `stato` (`avvio`, `in_corso`, `chiusura`), `pid` (the run's process: a file whose process is gone is ignored), `agente`, `bot`, `terminale` (the Orca terminal handle, which ties the run to an agent in the Office), `worktree`, `workspace`, `scheda`, `cartella`, `comando`, `nome`, `inizio` (ISO time), `rete` (`si` or `no`), `dominio`, `tempo_max`, `cpu_max`, `mem_max_mb`, `bloccati` (attempts blocked so far), `memoria_mb`, `processi`, `secondi`, `registro` (the path of the log, of which only the file name is used). Missing or `null` fields stay empty. `*.json.tmp` files are ignored.
-- `registri/<name>.log`, the log written when a run ends, read only when you open that run.
+- `attive/<id>.json`，每个进行中的运行一个，运行结束后删掉。`<id>` 是 `<yyyymmdd-hhmmss>-<name>-<pid>`，必须和里面的 `id` 字段一致。字段：`stato`（`avvio`、`in_corso`、`chiusura`）、`pid`（运行的进程：进程已不在的文件忽略）、`agente`、`bot`、`terminale`（Orca 终端句柄，把运行对应到办公室里的智能体）、`worktree`、`workspace`、`scheda`、`cartella`、`comando`、`nome`、`inizio`（ISO 时间）、`rete`（`si` 或 `no`）、`dominio`、`tempo_max`、`cpu_max`、`mem_max_mb`、`bloccati`（到目前为止被拦的尝试）、`memoria_mb`、`processi`、`secondi`、`registro`（日志路径，只取文件名用）。缺的或 `null` 的字段留空。`*.json.tmp` 文件忽略。
+- `registri/<name>.log`，运行结束时写的日志，只在你打开那次运行时读。
 
-A run that ends stays in the Office for a quarter of an hour, so its log can still be opened. The plugin never writes, deletes or launches anything there. The format comes from a small macOS sandbox script (Seatbelt) we use for audits; it is not a standard and may change.
+结束的运行在办公室再留一刻钟，好让它的日志还能点开。插件绝不在那里写、删或启动任何东西。这个格式来自我们审计用的小型 macOS 沙盒脚本（Seatbelt）；它不是标准，可能会变。
 
-### The optional state file
+### 可选的状态文件
 
-Orca's CLI and plugin API tell the plugin which agents exist and what state they are in. For orchestration workers, `orchestration worker-list` also gives the agent and its model, and `orchestration worker-show` the effort it was started with (a dispatch that reuses a worker already running in the same terminal launches nothing, so it shows the effort of the dispatch that started that worker, with the same agent and model); for every other agent they do not tell which model it runs, nor how full its context window is or which files it touches. If you have a tool that writes that to a JSON file, give its path here and the Office gains model, effort, context and cache for each agent, and a fifth view, **Overlaps**, shows when two agents touch the same files.
+Orca 的 CLI 和插件 API 能告诉插件有哪些智能体、它们在什么状态。对于编排 worker，`orchestration worker-list` 还给出智能体和模型，`orchestration worker-show` 给出启动时的推理强度（一个 dispatch 复用同一终端里已在跑的 worker 时不会新起什么，所以显示的是启动那个 worker 的 dispatch 的强度，智能体和模型相同）；对其他智能体，它们不说跑的是什么模型、上下文窗口多满、碰了哪些文件。如果你有工具把这些写进一个 JSON 文件，把路径填在这里，办公室就会给每个智能体补上模型、推理强度、上下文和缓存，并多出第五个视图**重叠**，显示两个智能体什么时候碰到同一批文件。
 
-If the file also carries the context window (`contesto` and `finestra` below) of at least one agent, the panel shows it wherever that agent is:
+如果文件还带至少一个智能体的上下文窗口（下面的 `contesto` 和 `finestra`），面板会在这个智能体出现的每个地方显示：
 
-- a ring on the frame of its picture, in the Overview, the Office map and the Office list: it fills clockwise from the bottom-left corner, green below 60%, amber from 60%, red from 80%, with the number next to it;
-- in the scoreboard, "context ≥80%" and "60-80%" with how many, only when somebody is there; a press lists them;
-- one more view, **Context**, with everybody in order.
+- 总览、办公室地图和办公室列表里，它头像边框上一圈环：从左下角起顺时针填，60% 以下绿色，60% 起琥珀色，80% 起红色，旁边带数字；
+- 计分板里的「上下文 ≥80%」和「60-80%」及数量，只在有人时出现；点一下列出它们；
+- 多一个视图**上下文**，所有人按顺序排。
 
-![The Context view: bots and agents, fullest context window first, with marks at 60% and 80%](assets/context-dark.webp)
+![上下文视图：Bot 和智能体，上下文窗口最满的在前，在 60% 和 80% 处有标记](assets/context-dark.webp)
 
-An agent without both numbers has no ring and no percentage: nothing is estimated. Without a state file, or with one that carries no context, none of this appears, and nothing else is read to find out.
+两个数都不全的智能体没有环也没有百分比：不做估计。没有状态文件，或文件不带上下文时，这些都不出现，也不会去读别的什么来找。
 
-A bot can have several chats, and its picture shows the most active one. Its ring and number are meant to be those of its **Home chat**: the one session in its folder whose `nome` is `Home`, as Orca titles that chat (Claude Code adds two words when the name is taken, `Home-quiet-river`). The bot's other sessions that carry both numbers get a row of their own, named after them and marked "other chat of …", in Context and in the two lists of the scoreboard. The bot has no number when no session is its Home, or when two are.
+一个 Bot 可以有多个聊天，它的头像显示最活跃的那个。它的环和数字本意是**主聊天**（Home chat）的：它文件夹里 `nome` 为 `Home` 那个会话，Orca 就这样给那个聊天起标题（名字被占了 Claude Code 会加两个词，如 `Home-quiet-river`）。这个 Bot 其他带全两个数的会话在上下文视图和计分板的两个列表里各自一行，用它们自己的名字加上「……的另一个聊天」。没有哪个会话是它的 Home，或有两个时，Bot 就没有数字。
 
-An earlier Home whose process is still running has the same name, so `orca bot chats` is used to tell it apart, with the session's `fermoDaSecondi`: a session that has been idle (no sub-agent at work) since more than two minutes before the Home chat last moved is not taken as the Home, and while the Home chat has not been used yet only a session working since it was opened is. What the CLI said is set aside when it could not be read again for ten minutes. This is a judgement from names and times, since the file carries no chat id: without `fermoDaSecondi`, or with an earlier Home that is still working or stopped only moments before, its number can show as the bot's.
+进程还在跑的旧 Home 同名，所以用 `orca bot chats` 和会话的 `fermoDaSecondi` 区分：一个会话如果在 Home 聊天最后动过之前两分钟以上就一直空闲（没有子智能体在干活），就不算 Home；Home 聊天还没用过时，只有打开后一直在干活的会话才算。CLI 说的内容如果十分钟内没法重读，就先搁置。这是根据名字和时间做的判断，因为文件里没有聊天 id：没有 `fermoDaSecondi`，或者旧的 Home 还在干活、或只是片刻前才停，它的数字可能显示成 Bot 的。
 
-If that file stops being written (its `aggiornato` time is more than a minute old), the panel says so: a red band on top of every view and a red status bar item, "State file stopped", with since when. Its last data stays on screen, marked "not updated since 10:53", while agent states keep coming from the Orca CLI. Restart whatever writes the file, or clear the setting.
+如果那个文件不再被写（它的 `aggiornato` 时间超过一分钟），面板会说明：每个视图顶部一条红带，状态栏一项变红，写「状态文件停了」及从何时起。最后的数据留在屏幕上，标「自 10:53 起未更新」，智能体状态继续从 Orca CLI 来。重启写文件的程序，或清掉设置。
 
-Without a state file set none of this exists: nothing is missing from the other views, no file is looked for, and no warning about it is ever shown.
+没设状态文件时这些都不存在：其他视图不缺什么，不找任何文件，也从不显示相关警告。
 
-#### What the file holds
+#### 文件里有什么
 
-While the file is fresh, the rooms and the agents of the Office are the ones it lists, with the states it gives: write every agent you want to see there, not only the ones you have numbers for. When it stops, they come from the Orca CLI again.
+文件还新鲜时，办公室的房间和智能体就是它列的那些，状态也按它给的：想在办公室看到谁就都写进去，不要只写有数字的。文件停了之后，它们重新从 Orca CLI 来。
 
-The names are Italian, like the rest of the code, and the states are the words below, exactly as written. Every field is optional unless it says otherwise; a missing or `null` one stays empty in the panel. It is not a standard and may change: the code that reads it is `normaMotore` in `src/norma.ts`.
+字段名是意大利语，跟其余的代码一样，状态就是下面的词，照原样写。每个字段都可选，除非特别说明；缺的或 `null` 的在面板里留空。它不是标准，可能会变：读它的代码是 `src/norma.ts` 里的 `normaMotore`。
 
-| Field | Meaning |
+| 字段 | 含义 |
 |---|---|
-| `aggiornato` | **required**: when the file was written, as an ISO time or in milliseconds. Rewrite the file at least once a minute, even when nothing changed. Write it to another name and rename it, so that it is never read half-written |
-| `progetti` | the rooms of the Office: a list of `{ "nome", "schede", "agenti" }`. `schede` is a list of tab names (or of `{ "nome" }`) |
-| `incroci` | the overlaps: a list of `{ "tipo", "percorso", "agenti" }`, with the names of the agents that touch that path |
+| `aggiornato` | **必填**：文件写入的时间，ISO 时间或毫秒时间戳。至少每分钟重写一次，哪怕什么都没变。写到另一个名字再改名，避免读到写了一半的 |
+| `progetti` | 办公室的房间：`{ "nome", "schede", "agenti" }` 的列表。`schede` 是标签名列表（或 `{ "nome" }` 的列表） |
+| `incroci` | 重叠：`{ "tipo", "percorso", "agenti" }` 的列表，带碰该路径的智能体名字 |
 
-Each agent in `agenti`:
+`agenti` 里的每个智能体：
 
-| Field | Meaning |
+| 字段 | 含义 |
 |---|---|
-| `nome` | its name. For a bot's Home chat write `Home` (or `Home-two-words`): it is the session the bot's context window is read from |
-| `stato` | `al lavoro` (working), `aspetta te` (waiting on you), `errore` (error), `finito` (done), `fermo` (idle, the default) |
-| `contesto` | **for the context window**: the tokens in the context now, a number above zero |
-| `finestra` | **for the context window**: how many tokens the model's window holds, a number above zero |
-| `terminaleOrca` | the Orca terminal handle (`term_…`, as `orca terminal list` prints it): it ties the agent to its terminal, so that a click goes there |
-| `cartella` | its working folder, as a full path. A session whose folder is in `~/.orca/bots/<bot>` is that bot |
-| `tipo` | `interattiva` or `in background` for a Claude Code session; `agente <name>` for another CLI (`agente codex`) |
-| `modello`, `sforzo` | the model; the effort: `low`, `medium`, `high`, `xhigh`, `max` |
-| `dettaglio`, `domanda` | what it is doing, in a line; what it is asking you |
-| `fermoDaSecondi` | for how many seconds it has been in this state |
-| `cacheScadeTraSecondi` | in how many seconds its prompt cache expires; negative: it expired that long ago |
-| `subAgentiAttivi`, `subAgentiConclusi` | a list with one entry per sub-agent at work; how many have finished. An entry can be a short line of text (`"builder: Write the migration"`) or an object with any of `tipo` (its agent type), `descrizione`, `modello` and `daSecondi` (for how many seconds it has been running); Claude Code's own names, `subagent_type`, `description` and `model`, are read too. Each one is a line under the count on the agent's card: what it is, then its model and how long, when given. Six lines at most reach the panel and four are shown, with "+N more" after them. Entries of any other kind only count |
-| `tocca` | the files it touches: paths, or `{ "percorso" }` |
-| `ruolo` | a word shown next to its kind |
+| `nome` | 它的名字。Bot 的主聊天写 `Home`（或 `Home-两个词`）：Bot 的上下文窗口从它读 |
+| `stato` | `al lavoro`（工作中）、`aspetta te`（等你处理）、`errore`（出错）、`finito`（已完成）、`fermo`（空闲，默认） |
+| `contesto` | **上下文窗口用**：当前上下文里的 token 数，大于零 |
+| `finestra` | **上下文窗口用**：模型窗口能装多少 token，大于零 |
+| `terminaleOrca` | Orca 终端句柄（`term_…`，`orca terminal list` 打印的那样）：把智能体对到它的终端，点击能过去 |
+| `cartella` | 它的工作文件夹，完整路径。文件夹在 `~/.orca/bots/<bot>` 里的会话就是那个 Bot |
+| `tipo` | Claude Code 会话是 `interattiva` 或 `in background`；其他 CLI 是 `agente <name>`（`agente codex`） |
+| `modello`、`sforzo` | 模型；推理强度：`low`、`medium`、`high`、`xhigh`、`max` |
+| `dettaglio`、`domanda` | 它正在做什么，一行；它问你什么 |
+| `fermoDaSecondi` | 在这个状态待了多少秒 |
+| `cacheScadeTraSecondi` | 它的提示缓存还有多少秒过期；负数表示已经过期了多久 |
+| `subAgentiAttivi`、`subAgentiConclusi` | 在干活的子智能体列表，每个一条；已结束的有多少。每条可以是一行短文本（`"builder: Write the migration"`），也可以是带 `tipo`（它的智能体类型）、`descrizione`、`modello`、`daSecondi`（跑了多少秒）中任意几个的对象；Claude Code 自己的名字 `subagent_type`、`description`、`model` 也认。每条在卡片上计数下面一行：是什么，然后有的话写模型和多久。最多六条到面板，显示四条，后面加「+N 条」。其他类型的条目只计数 |
+| `tocca` | 它碰的文件：路径，或 `{ "percorso" }` |
+| `ruolo` | 在它的种类旁边显示的一个词 |
 
-An example, with everything invented:
+例子，全是虚构的：
 
 ```json
 {
@@ -268,64 +268,64 @@ An example, with everything invented:
 }
 ```
 
-That agent shows 66%, in amber.
+那个智能体显示 66%，琥珀色。
 
-## Limits
+## 限制
 
-- Orca's CLI returns up to 50 open items per bot and the last 40 messages; the panel shows those.
-- A bot's mascot is read from the Orca app: on macOS at its default location; on Windows the app that runs the plugin, wherever it is installed, then `%LOCALAPPDATA%\Programs\orca`. Elsewhere the bot gets a drawn icon derived from its name; uploaded pictures and emoji avatars work everywhere.
-- Teams are a proposal from group chats, mail and projects, not something Orca reports: two teams whose bots write to each other look like one until you split them by hand in the Hierarchy view. The hierarchy is advice sent to the bots as a message; whether a bot follows it is up to the bot, and the panel only flags what it can read.
-- Names in the message list are inferred: Orca's mail records terminals and sessions, not names.
-- `orca bot list` also asks your paired Orca servers, and one that hangs can keep it from answering: the last full list then stays on screen, marked as old, and is asked again every minute.
-- A bot that lives on a paired server shows the emoji or the mascot it has in Orca, as Orca's sidebar on this computer last saw it. A picture uploaded for it is a file on the server, which neither Orca's CLI nor its plugin API hands over: it is shown only when a bot on this computer has the very same upload (a bot you moved to the server keeps it); otherwise that bot shows its initials. If Orca's data folder is somewhere unusual, or a later Orca keeps that list differently, those bots get a drawn icon too.
-- Developed on macOS. The Windows and Linux support comes from contributors and is covered by tests that simulate those systems.
-- Tested on a real Windows 11 desktop (Orca 1.4.283, local) with 0.9.0: the CLI answers, the status bar and the panel load the bots. With 0.8.5 on the same Orca every CLI call failed, even with the CLI's full path set: so the worker there most likely still starts without `APPDATA`, and the fix is needed after 1.4.280 too.
+- Orca 的 CLI 每个 Bot 最多返回 50 条未完成事项和最近 40 条消息；面板就显示这些。
+- Bot 的吉祥物从 Orca 应用读：macOS 上在默认位置；Windows 上先找运行插件的那个应用、它装在哪都行，再找 `%LOCALAPPDATA%\Programs\orca`。其他情况 Bot 用按名字生成的图标；上传的图片和 emoji 头像到处都能用。
+- 团队是根据群聊、邮件和项目提议的，不是 Orca 报告的：互相写过的两个团队在你于层级结构视图手动拆开之前看起来是一个。层级是作为消息发给 Bot 的建议；Bot 遵不遵守取决于 Bot，面板只标它能读到的。
+- 消息列表里的名字是推断的：Orca 的邮件记录记的是终端和会话，不是名字。
+- `orca bot list` 也会问配对的 Orca 服务器，一台卡住可能让它不应答：那时最后一次完整列表留在屏幕上并标为旧，每分钟再问一次。
+- 住在配对服务器上的 Bot，显示的是 Orca 在它上面有的 emoji 或吉祥物——按这台电脑的 Orca 侧栏上次看到的样子。给它上传的图片是服务器上的文件，Orca 的 CLI 和插件 API 都不交出：只有本机有同名 Bot 传过完全一样的图时（挪到服务器上的 Bot 会保留）才显示，否则显示名字首字母。如果 Orca 的数据文件夹在特别的地方，或新版 Orca 换了存法，这些 Bot 也用生成的图标。
+- 在 macOS 上开发。Windows 和 Linux 支持来自贡献者，由模拟这些系统的测试覆盖。
+- 在真实的 Windows 11 桌面上测过（Orca 1.4.283，本地）0.9.0：CLI 有应答，状态栏和面板能加载 Bot。同一台 Orca 上 0.8.5 每次 CLI 调用都失败，哪怕设了 CLI 的完整路径：所以那里的 worker 很可能仍是在没有 `APPDATA` 的情况下启动的，1.4.280 之后还需要修。
 
-## CLI marks
+## CLI 标志
 
-Where an agent's CLI is known, the scoreboard and the Office show its mark instead of the provider's name, or its name on the agent's card. What each vendor's trademark rules say was checked on 26 November 2026; the details are in [NOTICE](NOTICE.md).
+知道智能体的 CLI 时，计分板和办公室显示它的标志而不是提供方名字，或把名字写在智能体卡片上。各家商标规则怎么说的，2026 年 11 月 26 日查过；细节在 [NOTICE](NOTICE.md)。
 
-| CLI | What is shown | Why |
+| CLI | 显示什么 | 为什么 |
 |---|---|---|
-| Codex (OpenAI) | `>_`, written in the panel's monospace font | the two characters its start screen opens with; no logo file |
-| Grok CLI (xAI) | the mark its start screen draws in braille, dot for dot (`panel/marchi/grok-cli.svg`), white on dark, black on light | xAI's brand guidelines allow its marks to accurately refer to its services |
-| Claude Code (Anthropic) | a circle and the name "Claude"; "Claude Code" on the agent's card | Anthropic allows its marks only as it specifically permits, in materials approved beforehand; a plain-text mention is fine |
-| Gemini CLI (Google) | a triangle and the name "Gemini"; "Gemini CLI" on the agent's card | Google licenses its brand features only after approving a permission request |
+| Codex（OpenAI） | `>_`，用面板的等宽字体写 | 它启动屏开头的两个字符；没有 logo 文件 |
+| Grok CLI（xAI） | 它启动屏用盲文点阵画的标志，逐点对应（`panel/marchi/grok-cli.svg`），深色底白、浅色底黑 | xAI 的品牌指南允许其标志准确指代其服务 |
+| Claude Code（Anthropic） | 一个圆加名字「Claude」；智能体卡片上写「Claude Code」 | Anthropic 只允许在事先批准的物料里按其特别许可使用其标志；纯文字提及可以 |
+| Gemini CLI（Google） | 一个三角加名字「Gemini」；智能体卡片上写「Gemini CLI」 | Google 只在批准许可申请后授权其品牌特征 |
 
-The name of the CLI, when it is known, is in the tooltip and the accessible label (otherwise the provider's), and comes back on screen if an image does not load. Codex and Grok are trademarks of their owners; they are used only to say which tool an agent runs, and imply no endorsement.
+CLI 名字在知道时放在悬停提示和无障碍标签里（否则放提供方的），图片加载失败时也会回到屏幕上。Codex 和 Grok 是其所有者的商标；这里只用来表示智能体跑的是哪个工具，不暗示认可。
 
-## Tests
+## 测试
 
 ```sh
 orca plugin validate . --json
 orca plugin test . --json
 ```
 
-`src/generic.test.ts` runs the plugin on invented data (`demo/demo.mjs`) with nothing configured, and checks what the worker reads, launches and calls. The bots, projects and people in that file are made up. `src/colors.test.ts` checks the colour templates: every token set, the contrast of their text, and their section of **[ prefs ]**.
+`src/generic.test.ts` 用虚构的数据（`demo/demo.mjs`）在不做任何配置的情况下跑插件，检查 worker 读了什么、启动了什么、调用了什么。里面的 Bot、项目和人物都是编的。`src/colors.test.ts` 检查配色模板：每套 token、其文字的对比度，以及它们在 **[ prefs ]** 里的那一节。
 
-## How it is made
+## 怎么做的
 
-| File | What it does |
+| 文件 | 作用 |
 |---|---|
-| `orca-plugin.json` | the manifest: panel, command, status bar item, events, settings, capabilities |
-| `src/worker.ts` | the worker: reading rounds that never overlap, the status bar, notifications, the click |
-| `src/fonti.ts` | the sources outside the plugin API: the CLI's fixed command list, the bot folders, the optional state file, the audit sandbox |
-| `src/norma.ts` | pure functions: from raw data to the picture the panel draws |
-| `src/opzioni.ts` | the settings and their neutral defaults |
-| `src/protocol.ts` | the contract between worker and panel |
-| `panel/viste.js` | the views as pure functions: from the picture to HTML |
-| `panel/contesto.js` | the context windows: the ring, the two numbers in the scoreboard, the Context view |
-| `panel/gerarchia.js`, `gerarchia.css` | the Hierarchy view: teams, the level builder, the rules, the preview of “Apply to bots” |
-| `panel/testi.js` | every text of the panel, in one table |
-| `panel/marchi/` | the CLI marks the panel ships, and the list of which provider has one |
-| `panel/regia.js`, `index.html`, `regia.css` | the page: asks for the picture, redraws what changed, runs the clicks |
+| `orca-plugin.json` | 清单：面板、命令、状态栏项、事件、设置、能力 |
+| `src/worker.ts` | worker：互不重叠的读取轮次、状态栏、通知、点击 |
+| `src/fonti.ts` | 插件 API 之外的来源：CLI 的固定命令表、Bot 文件夹、可选状态文件、审计沙盒 |
+| `src/norma.ts` | 纯函数：从原始数据到面板画的图 |
+| `src/opzioni.ts` | 设置及其中性默认值 |
+| `src/protocol.ts` | worker 和面板之间的约定 |
+| `panel/viste.js` | 视图，纯函数：从图到 HTML |
+| `panel/contesto.js` | 上下文窗口：环、计分板里的两个数、上下文视图 |
+| `panel/gerarchia.js`、`gerarchia.css` | 层级结构视图：团队、层级搭建器、规则、「应用到 Bot」的预览 |
+| `panel/testi.js` | 面板的所有文字，一张表；中文在 `panel/testi.zh.js` |
+| `panel/marchi/` | 面板附带的 CLI 标志，以及哪个提供方有标志的列表 |
+| `panel/regia.js`、`index.html`、`regia.css` | 页面：请求图、重画变化的部分、处理点击 |
 
-No build step: Orca loads the TypeScript as it is written. Code comments and identifiers are in Italian; everything a user sees is in English.
+没有构建步骤：Orca 直接加载写好的 TypeScript。代码注释和标识符是意大利语；界面文字有英文和简体中文（默认中文，顶栏可切 EN）。
 
-## License
+## 许可
 
-MIT. See [LICENSE](LICENSE). Third-party marks: see [NOTICE](NOTICE.md).
+MIT。见 [LICENSE](LICENSE)。第三方标志：见 [NOTICE](NOTICE.md)。
 
 ---
 
-Co-authored by Danilo (human) and HAL (agent) — https://agentisallyouneed.dev
+由 Danilo（人）和 HAL（智能体）合写 — https://agentisallyouneed.dev
