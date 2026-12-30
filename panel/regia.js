@@ -371,11 +371,11 @@ function lampo(el) {
   spegni.set(el, setTimeout(() => el.classList.remove('lampo'), 1800))
 }
 
-/** `dove` è «coda» (la vista Queue, da capo e senza filtri) oppure «bot:Nome» (la sua scheda nella Panoramica). */
+/** `dove` è «coda» (la vista Queue, da capo e senza filtri), «coda:decidere» (la vista Queue filtrata su chi aspetta te) oppure «bot:Nome» (la sua scheda nella Panoramica). */
 function vai(dove) {
-  if (dove === 'coda') {
+  if (dove === 'coda' || dove === 'coda:decidere') {
     vista = 'coda'
-    scelte.filtro = ''
+    scelte.filtro = dove === 'coda:decidere' ? 'decidere' : ''
     scelte.progetto = undefined
     disegna()
     scrollTo({ top: 0, behavior: fermo ? 'auto' : 'smooth' })

@@ -44,6 +44,28 @@ test('with nothing configured the queue is every bot\'s open items, grouped by b
   assert.equal(q.coda.aspettano, q.attese.filter((a) => a.origine === 'item').length)
 })
 
+test('in the Overview the waiting-on-you chips and item titles open the queue filtered to them', async () => {
+  const V = await import('../panel/viste.js')
+  const q = quadro()
+  const pan = V.panoramica(q, NOW, {})
+  // The card's status chip, the count chip and the title of an item that waits on you are real buttons.
+  assert.ok(pan.includes('<button type="button" class="stato aspetta vai-attesa" data-vai="coda:decidere" title="Open the queue, waiting on you" aria-label="Open the queue, waiting on you">'))
+  assert.ok(pan.includes('<button type="button" class="c-aspetta vivo vai-attesa" data-vai="coda:decidere" title="Open the queue, waiting on you" aria-label="Open the queue, waiting on you">1 waiting on you</button>'))
+  assert.ok(pan.includes('<button type="button" class="vai-attesa" data-vai="coda:decidere" title="Open the queue, waiting on you: Review the rate limit pull request" aria-label="Open the queue, waiting on you: Review the rate limit pull request">Review the rate limit pull request</button>'))
+  // The diagram's waiting pill jumps to the same filtered queue.
+  assert.ok(pan.includes('data-vai="coda:decidere"'))
+  // In the queue the «to decide» filter is the one pressed.
+  assert.ok(V.coda(q, NOW, { filtro: 'decidere' }).includes('data-filtro-coda="decidere" data-k="filtro:decidere" aria-pressed="true"'))
+  // With nothing waiting on you there is no such jump.
+  const senza = {
+    ...q,
+    bot: q.bot.map((b: any) => ({ ...b, item: b.item.map((i: any) => ({ ...i, stato: 'planned' })) })),
+    coda: { ...q.coda, aspettano: 0, oggi: 0, decidi: [], voci: q.coda.voci.map((v: any) => ({ ...v, stato: 'planned' })) },
+    attese: []
+  }
+  assert.ok(!V.panoramica(senza, NOW, {}).includes('data-vai="coda:decidere"'))
+})
+
 test('nothing in the picture comes from anywhere but the data it was given', () => {
   const testo = JSON.stringify(quadro()) + JSON.stringify(quadro({ codaBot: 'Atlas' }))
   // Every bot named in the picture is one of the invented ones: the code brings no name of its own.

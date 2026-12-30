@@ -89,7 +89,9 @@ export const ZH = {
     failing: '未通过',
     open: '未完成',
     toRead: '要读',
-    nToRead: (n) => `${n} 要读`
+    nToRead: (n) => `${n} 要读`,
+    waitingLink: '打开队列，只看等你处理的',
+    waitingItemLink: (titolo) => `打开队列，只看等你处理的：${titolo}`
   },
 
   fonti: {

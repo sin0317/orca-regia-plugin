@@ -83,7 +83,10 @@ const TESTI = {
     open: 'open',
     // A finished result that has not been opened. Not another way to say "waiting on you".
     toRead: 'to read',
-    nToRead: (n) => `${n} to read`
+    nToRead: (n) => `${n} to read`,
+    // The waiting-on-you chip and the title of an item that waits on you open the queue filtered to them.
+    waitingLink: 'Open the queue, waiting on you',
+    waitingItemLink: (titolo) => `Open the queue, waiting on you: ${titolo}`
   },
 
   // Header: silent while everything arrives; a line shows only when a source is down.
