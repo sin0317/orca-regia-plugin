@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "regia",
   "name": "Regia",
-  "version": "0.9.8",
+  "version": "0.12.6",
   "description": "Orca 机器人的控制室：等你决定的事、队列、团队、谁向谁汇报，以及工作如何流到拉取请求。另有「要读」：Bot 已经说完、结果还没打开，不计入等你决定。可选的状态文件补充上下文用量。只读，除非你在队列里指定接收选择的 Bot，或确认把层级规则发给 Bot。配对服务器默认关闭。",
   "author": {
     "name": "cryptosecco"
@@ -23,8 +23,8 @@
     },
     {
       "path": "assets/queue-dark.webp",
-      "alt": "The Queue: three decisions to take now with their options, and every open item in lanes by project",
-      "caption": "Queue: what to decide now, then everything by priority",
+      "alt": "The Queue: one list for every bot, most urgent first, with the bot pictures as a filter, priorities and the options of each question",
+      "caption": "Queue: one list for every bot, most urgent first",
       "theme": "dark"
     },
     {
@@ -42,7 +42,7 @@
     {
       "path": "assets/queue-light.webp",
       "alt": "The Queue in the light theme",
-      "caption": "Queue: what to decide now, then everything by priority",
+      "caption": "Queue: one list for every bot, most urgent first",
       "theme": "light"
     },
     {

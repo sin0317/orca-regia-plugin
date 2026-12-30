@@ -16,6 +16,24 @@ import { T } from './testi.js'
 
 const e = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
+/**
+ * La sezione «Orca groups»: l'interruttore che fa seguire i gruppi, i pin e l'ordine della barra di Orca, con una riga
+ * che dice cosa legge. C'è solo dove il quadro porta `seguiOrca` (dove i gruppi si leggono sempre non c'è niente da scegliere).
+ */
+export function sezioneGruppi(segue) {
+  if (typeof segue !== 'boolean') return ''
+  return `<fieldset class="pref"><legend class="pref-t">${e(T.prefs.groupsTitle)}</legend><label class="pref-r"><input type="checkbox" data-pref="gruppi"${segue ? ' checked' : ''} /><span>${e(T.prefs.groupsFollow)}</span></label><p class="muto pref-n">${e(T.prefs.groupsNote)}</p></fieldset>`
+}
+
+/**
+ * La sezione «Board»: l'interruttore «Ask the bot to move an item», con una riga che dice che cosa fa. C'è solo dove
+ * il quadro porta `chiediAlBot` (dove la board può sempre chiedere non c'è niente da scegliere). Parte spento.
+ */
+export function sezioneSposta(acceso) {
+  if (typeof acceso !== 'boolean') return ''
+  return `<fieldset class="pref"><legend class="pref-t">${e(T.prefs.askTitle)}</legend><label class="pref-r"><input type="checkbox" data-pref="sposta"${acceso ? ' checked' : ''} /><span>${e(T.prefs.askSwitch)}</span></label><p class="muto pref-n">${e(T.prefs.askNote)}</p></fieldset>`
+}
+
 /** L'HTML del riquadro: le sezioni nell'ordine dato, ognuna nel suo contenitore. Una sezione che si rompe non porta via le altre. */
 export function riquadroPrefs(sezioni) {
   return (sezioni ?? [])
