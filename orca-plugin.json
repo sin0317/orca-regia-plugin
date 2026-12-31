@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "regia",
   "name": "Regia",
-  "version": "0.12.6",
+  "version": "0.13.0",
   "description": "Orca 机器人的控制室：等你决定的事、队列、团队、谁向谁汇报，以及工作如何流到拉取请求。另有「要读」：Bot 已经说完、结果还没打开，不计入等你决定。可选的状态文件补充上下文用量。只读，除非你在队列里指定接收选择的 Bot，或确认把层级规则发给 Bot。配对服务器默认关闭。",
   "author": {
     "name": "cryptosecco"
