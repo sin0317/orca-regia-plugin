@@ -1191,7 +1191,14 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
     const idHome = new Set((casaBot?.agenti ?? []).map((a) => a.terminale?.toLowerCase()).filter((t): t is string => Boolean(t)))
     // Un worker su un altro repo non porta il nome del bot: si aggancia alla chat che l'ha mandato.
     const delPadre = (s: Scheda): boolean => !s.bot && s.agenti.some((a) => a.padre && idHome.has(a.padre.toLowerCase()))
-    const sessione = casaBot?.agenti[0]
+    // Orca elenca nella casa ogni chat del bot, anche quelle finite, e i worker che lavorano lì: la prima non è per forza
+    // quella viva. Vale la stessa dell'Office (`scegliSessione`), tra le chat sue; se ci sono solo worker, tra quelli.
+    const inCasa = casaBot?.agenti ?? []
+    const chatSue = inCasa.filter((a) => !a.worker)
+    const sessione = scegliSessione(chatSue.length ? chatSue : inCasa)
+    // Quella che vale può non lavorare (aspetta una risposta) mentre un'altra chat, o un worker, lavora.
+    const alLavoro = (l: Scheda['agenti']): Scheda['agenti'][number] | undefined => scegliSessione(l.filter((a) => a.stato === 'al lavoro'))
+    const altra = sessione?.stato === 'al lavoro' ? undefined : (alLavoro(chatSue) ?? alLavoro(inCasa))
     const chatHome = chat.find((c) => c?.home === true && c.id)
     const chatTitoli = chat
       .filter((c) => c?.id && typeof c.title === 'string' && c.closed !== true && !chatDiGruppo(c))
@@ -1223,6 +1230,7 @@ export function normaCli(grezza: CliGrezza, casa = ''): ParteCli {
       agente: nomeAgente(b.agent),
       specialita: corto(b.specialty, 150, casa),
       sessione: casaBot && sessione ? { stato: sessione.stato, da: sessione.da, percorso: casaBot.percorso, terminale: sessione.terminale } : null,
+      ...(altra ? { sessioneLavoro: { da: altra.da, ...(altra.worker ? { worker: true as const } : {}) } } : {}),
       // Vuota solo se la CLI lo dice (`null` in tutti e due i campi): una che non li dà non toglie niente.
       ...(chatHome ? { chatHome: { id: String(chatHome.id), vuota: chatHome.lastAsked === null && chatHome.lastSaid === null, ultima: ms(chatHome.lastActivityAt), ...(typeof dati.chatAlle === 'number' ? { letta: dati.chatAlle } : {}) } } : {}),
       ...(chatTitoli.length ? { chatTitoli } : {}),
@@ -1681,6 +1689,14 @@ export function ufficioDaSchede(schede: Scheda[]): Progetto[] {
  * risposta, poi quella al lavoro, poi in errore (una chat vecchia finita male non copre quella che lavora), poi le altre.
  */
 const PESO_SESSIONE: Record<string, number> = { 'aspetta te': 0, 'al lavoro': 1, errore: 2 }
+/**
+ * La sessione che vale per un bot, tra le sue: per `PESO_SESSIONE`, e a parità la più recente (una di cui non si sa da
+ * quando sta così viene dopo). Una regola sola per l'avatar dell'Office (`unAvatarPerBot`) e per la Overview (`Bot.sessione`).
+ */
+export function scegliSessione<T extends { stato: string; da?: number | null; daSecondi?: number | null }>(sessioni: readonly T[], adesso = Date.now()): T | undefined {
+  const quando = (a: T): number => a.da ?? (typeof a.daSecondi === 'number' ? adesso - a.daSecondi * 1000 : 0)
+  return [...sessioni].sort((x, y) => (PESO_SESSIONE[x.stato] ?? 3) - (PESO_SESSIONE[y.stato] ?? 3) || quando(y) - quando(x))[0]
+}
 
 /**
  * Come si chiama la sessione della Home Chat di un bot: «Home», il titolo che le dà Orca, con due parole in più che
@@ -1753,12 +1769,11 @@ export function unAvatarPerBot(progetti: Progetto[], bot: Bot[], adesso = Date.n
     const b = (casa && li.find((x) => x.casa === casa)) || li.find((x) => x.nome.toLowerCase() === a.nome.toLowerCase())
     return b ? 'id:' + b.id : 'nome:' + (a.server ? `${a.server}/` : '') + (casa ?? a.nome.toLowerCase())
   }
-  const quando = (a: Agente): number => a.da ?? (a.daSecondi !== null ? adesso - a.daSecondi * 1000 : 0)
   const gruppi = new Map<string, Agente[]>()
   for (const p of progetti) for (const a of p.agenti) if (a.bot) gruppi.set(chi(a), [...(gruppi.get(chi(a)) ?? []), a])
   const resta = new Map<Agente, Agente>()
   for (const [chiave, sessioni] of gruppi) {
-    const scelta = [...sessioni].sort((x, y) => (PESO_SESSIONE[x.stato] ?? 3) - (PESO_SESSIONE[y.stato] ?? 3) || quando(y) - quando(x))[0]
+    const scelta = scegliSessione(sessioni, adesso)!
     const conclusi = sessioni.filter((a) => a.subConclusi !== null)
     const avatar = sessioni.length === 1 ? scelta : { ...scelta, subAttivi: sessioni.reduce((n, a) => n + a.subAttivi, 0), ...righeSub(sessioni), subConclusi: conclusi.length ? conclusi.reduce((n, a) => n + (a.subConclusi ?? 0), 0) : null }
     const chat = bot.find((b) => 'id:' + b.id === chiave)?.chatHome
@@ -2795,10 +2810,13 @@ export function componi(x: Ingressi): Quadro {
   bot = bot.map((b) => {
     const nati = figliDi(b, progetti, cli?.operai ?? [], cli?.schede ?? [])
     // La chat del bot è al lavoro finché parla lei (anche la Home, che non è un ramo), o finché un worker che ha mandato non ha finito.
+    // Una sessione già finita non deve coprire né l'una né l'altro. Il «da quando» di una chat sua è `sessioneLavoro`
+    // (la più recente al lavoro), non l'inizio di una chat che intanto aspetta una risposta.
     const vivo = !b.inPausa && [...nati.chatVive, ...nati.figli].some((f) => f.stato === 'lavoro' || f.stato === 'aspetta')
     const daVivo = nati.chatVive.find((f) => f.stato === 'lavoro' || f.stato === 'aspetta') ?? nati.figli.find((f) => f.stato === 'lavoro' || f.stato === 'aspetta')
+    const chatCheLavora = b.sessioneLavoro && !b.sessioneLavoro.worker ? b.sessioneLavoro : null
     const sessione = vivo
-      ? { stato: 'al lavoro', da: daVivo?.da ?? b.sessione?.da ?? null, percorso: b.sessione?.percorso || b.casaPercorso || '', terminale: b.sessione?.terminale ?? daVivo?.apri?.terminale ?? null }
+      ? { stato: 'al lavoro', da: chatCheLavora?.da ?? daVivo?.da ?? b.sessione?.da ?? null, percorso: b.sessione?.percorso || b.casaPercorso || '', terminale: b.sessione?.terminale ?? daVivo?.apri?.terminale ?? null }
       : b.sessione
     return { ...b, ...nati, sessione, ...daLeggereDi(b, cli?.schede ?? []) }
   })

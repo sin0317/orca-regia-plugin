@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.13.2 — 2026-12-31
+
+The filters stay where you left them, starting with "working" in the Office. It asks for the same capabilities and settings as 0.13.1, so updating needs no new approval; it runs no new command and sends nothing new.
+
+### Fixed
+
+- **A filter picked in the Office stays on.** With "working" picked, moving to another tab of the right sidebar and coming back showed "all" again: 0.13.1 brought back the view, not its filter. The filter is now kept in the plugin's own storage, like the view, and is there from the first drawing.
+  - In the Office: the state (working, waiting on you, error, done, idle) and the provider.
+  - In the Queue: the open tab ("Waiting on you", "In progress"…), the bot picked in the strip of pictures, and in the lanes the filter and the project. The two menus of the board and its Done column were already kept.
+  - In Flows: the kind of message.
+  - Going to the Office from its box in the Overview diagram, or from the lines that lead to it, keeps the filter too. Until now that click took it off. The box with the workers that do not fit ("+3") still takes it off, because it is there to show them all, and that is what comes back next.
+- **A filter that hides everything says so.** "working" when nobody works used to read "No agents to show.", and the button of the filter was gone. The button now stays, at 0, and a line says which filter is on and how many agents it hides, with "show all" beside it. Flows does the same with its messages.
+- **With one bot picked in the Queue, a line says how many more rows are waiting on you**, beside "show everyone"; the board says it next to "clear filters". The number on the Queue tab, the line at the bottom and the status bar count everything, as before. Its place is kept also when there is nothing to say, so this line does not push the answers down when it has something to say.
+- **The answers no longer move when the number on the Queue tab goes from one digit to two.** In a very narrow panel (320 px) the bar of the views went to a second line by itself, and a click aimed at one answer could send the one beside it. The tabs of the one queue keep room for two digits too.
+- **In the lanes, "to decide" looks pressed when it is on.** It filtered, but did not show it, and a screen reader did not say it.
+
+### Limits
+
+- **If the rows move between the moment you aim and the click, your choice can go to another option, or to another bot's question.** It happens when a bot asks something, or a question closes, just then: what is below moves up or down. This version removes one of the causes, the number on the Queue tab, and not the others; earlier versions have them all. A fix is on its way; until then, look at the row again before you press an answer.
+- The rows you opened, the agent card in the Office, "show all" in Flows and the groups "Sent, waiting for the bot" and "Snoozed in Orca" start over when Orca loads the panel again: they are about what you were reading, and the rows change meanwhile.
+- "N to decide", at the bottom of the panel, opens the Queue with the tab, the bot and the lane filters taken off, as before, and that is what comes back next. The two menus of the board stay as you left them.
+- A remembered bot or project that is not there any more filters nothing. If it comes back, so does the filter.
+- Two Regia panels open in Orca share what is remembered: neither moves the other, and the next one to open shows the last filter picked in either.
+- In the one queue the strip of bot pictures still goes to a second line when more bots ask than fit in a narrow panel, and what is below it moves down, as before.
+- That the filters come back was tried in the real Orca panel. The rest was tried in the tests and in the demo page, with invented data.
+
+## 0.13.1 — 2026-12-31
+
+The panel opens on the view you were looking at, and a bot at work no longer looks idle in the Overview. It asks for the same capabilities and settings as 0.13.0, so updating needs no new approval; it runs no new command and sends nothing new.
+
+### Fixed
+
+- **The panel opens on the last view you looked at.** Until now, coming back to Regia always opened the Overview. Orca unloads the panel when you move to another tab of the right sidebar, and loads it again when you come back; the view you had picked was kept in memory only, and went away with it. It is now kept in the plugin's own storage, like the way you look at the Queue, and is read before the first drawing: the Overview does not flash first.
+  - It holds for every view. The Queue comes back as you left it (the one queue, the board or the lanes, as before) and so does the Office (the map or the list, new).
+  - The first time, or when the view you left has no tab any more, the panel opens on the Overview.
+  - It is written only when you pick another view, never when the panel redraws. A second panel open somewhere else stays where it is.
+  - What the panel remembers is now read all at once, so with a slow storage it opens sooner than 0.13.0 did.
+- **A bot at work no longer looks idle in the Overview** ([#45](https://github.com/cryptosecco/orca-regia-plugin/pull/45)). Orca lists every chat of a bot's home, also the finished ones, and the Overview looked only at the first of the list.
+  - It now looks at the chat the Office already showed for that bot: one that waits on you first, then one at work, then one in error, then the others; the most recent among equals.
+  - A bot with one chat that waits on you and another at work shows as working, on its card, in the diagram and in the Office. "answering for…" counts from the most recent chat at work.
+  - A worker that runs in the bot's own home is not taken for the bot's chat: the bot reads "workers busy".
+
+### Thanks
+
+- Thanks to **justmcl** for [#45](https://github.com/cryptosecco/orca-regia-plugin/pull/45): the cause, the fix and its tests, written again in this version's source; justmcl is a co-author of its commit.
+
+### Limits
+
+- Filters, the open tab of the Queue ("Waiting on you", "In progress"…) and the rows you opened are not kept: they start over when Orca loads the panel again, as before.
+- Two Regia panels open in Orca share what is remembered: the next one to open shows the last view picked in either.
+- Coming back to the last view was tried in the real Orca panel. The other fix was not yet seen on a real bot with a finished chat listed before one at work: it was tried in the tests, with invented data.
+
 ## 0.13.0 — 2026-12-30
 
 The panel opens in Orca's own colours, and its preferences are behind a gear, with slide switches. It asks for the same capabilities and settings as 0.12.6, so updating needs no new approval; it runs no new command and sends nothing new.
