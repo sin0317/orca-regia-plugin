@@ -821,7 +821,7 @@ declare module 'orca' {
     /** Rilegge adesso tutte le fonti (senza sovrapporsi a un giro in corso). */
     'regia.aggiorna': { output: Quadro }
     /** Porta Orca su una scheda o su un terminale. Non scrive niente. */
-    'regia.apri': { input: Bersaglio; output: { aperto: boolean; come?: 'terminale' | 'scheda' | 'chat'; motivo?: string } }
+    'regia.apri': { input: Bersaglio; output: { aperto: boolean; come?: 'terminale' | 'scheda' | 'chat'; motivo?: string; /** Con `leggi`: il worktree è stato segnato letto. Assente se il clic non chiedeva di segnarlo. */ letto?: boolean; /** Con `leggi`, se il segno non è riuscito: la frase da mostrare accanto al tasto. Il risultato resta «da leggere». */ nonLetto?: string } }
     /** L'immagine caricata di un bot (per id), tra quelle già lette dalle case dei bot. Null: non ne ha. */
     'regia.foto': { input: { bot: string }; output: { impronta: string; url: string } | null }
     /** Il tema di plugin che Orca sta usando, già sulle variabili del pannello. Vuoto: si resta sul ripiego. */

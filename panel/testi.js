@@ -1013,6 +1013,8 @@ const TESTI = {
     workerDownStale: 'The worker is not answering: what you see is the last data read.',
     openChatFallback: 'Cannot open the chat in Orca: taking you to its card.',
     cannotOpen: 'Cannot open it in Orca.',
+    // Next to the «to read» control when the chat opened and the read mark did not.
+    notMarked: 'Opened, still to read: the read mark did not stick.',
     // Next to a button that had just moved, or was not there: the click did nothing (mira.js). Short: it sits on the edge of the button.
     clickAgain: 'page just changed: click again',
     questionChanged: 'The title or the question of this item has just changed: nothing was sent. Look at the card again.',

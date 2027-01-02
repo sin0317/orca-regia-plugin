@@ -5,7 +5,7 @@ import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { readFileSync } from 'node:fs'
 import { BOTS, HOME, demoCli, demoHomes, demoSandbox, demoState } from '../demo/demo.mjs'
 import { argomentiDi, argomentiSforzo, cliDiLinux, cliDiWindows, COMANDI, envPerLaCli, eseguibileBuono, eseguibiliCli, leggiCliAGiri, leggiMascotta, leggiPfp, leggiRegistro, leggiSandbox, mascotteOrca, memoriaCli, nomeSoloEIlWorker, ORCA_APP, RIPROVA_BOT_MS, RIPROVA_SERVER_MS, MASSIMO_SFORZI, RIPROVA_SFORZO_MS, SCADENZA_SFORZO_MS, SFORZI_INSIEME, type Dipendenze, type Posto } from './fonti'
-import { componi, componiCoda, leggiTitolo, normaCli, normaDomanda, normaMotore, normaSandbox, offertaCreaBot, orchestratoreTra, ordinaBot, ordinaProgetti, proveFinite, serverDi, stessaDomanda, testoAvviso, voceBarra } from './norma'
+import { componi, componiCoda, leggiTitolo, normaCli, normaDomanda, normaMotore, normaSandbox, offertaCreaBot, orchestratoreTra, ordinaBot, ordinaProgetti, proveFinite, serverDi, stessaDomanda, testoAvviso, togliDaLeggere, voceBarra } from './norma'
 import { impostazioniDa, NEUTRE, NOME, type Opzioni } from './opzioni'
 import { avvia, deactivate, GIRO_A_RIPOSO_MS, GIRO_CLI_MS, PAUSA_MASSIMA_MS, pausaCli } from './worker'
 
@@ -3888,6 +3888,119 @@ test('opening a to-read result marks that worktree read and does not message the
   const dopo = f.lanci.length
   await worker.request('regia.apri', { percorso: casa.path, terminale: null })
   assert.equal(f.lanci.slice(dopo).some((a) => a.includes('--read')), false)
+})
+
+test('a click on the to-read mark opens that result, and the mark is gone as soon as the read call succeeds', async () => {
+  const f = finte()
+  const righe = (f.cli['worktree ps --limit 300'] as any).worktrees as any[]
+  const casa = {
+    workspaceKind: 'folder', worktreeId: 'folder:yaodu', repo: 'notes', displayName: 'side', path: HOME + '/notes', bot: 'Atlas',
+    agents: [{ address: 't-done', state: 'done', agentType: 'claude', conversationName: 'the answer', activity: { listed: true, status: 'done', unread: true, clearable: true } }]
+  }
+  righe.push(casa)
+  const vero = f.dip.lancia
+  f.dip.lancia = async (e, a, s) => (a.includes('--read') ? JSON.stringify({ ok: true }) : vero(e, a, s))
+  const { worker } = await monta(f)
+  const prima = await worker.request('regia.aggiorna')
+  const bot = prima.bot.find((b: any) => b.nome === 'Atlas')
+  const voce = bot.daLeggere?.find((x: any) => String(x.apri?.percorso).includes('notes'))
+  assert.ok(voce)
+  const V = await import('../panel/viste.js')
+  const html = V.panoramica(prima, NOW, {}) + V.diagramma(prima, NOW, {})
+  const riga = html.indexOf('class="riga-leggi"')
+  assert.ok(riga >= 0)
+  const pezzo = html.slice(riga, riga + 600)
+  assert.ok(pezzo.includes('data-leggi="1"') && pezzo.includes('&quot;leggi&quot;:true') && pezzo.includes('notes'))
+  assert.ok(html.includes('class="stato leggi"') && html.includes('data-leggi="1"'))
+  const esito = await worker.request('regia.apri', { percorso: voce.apri.percorso, terminale: voce.apri.terminale, leggi: true })
+  assert.equal(esito.aperto, true)
+  assert.equal(esito.letto, true)
+  const dopo = await worker.request('regia.quadro')
+  const ancora = (q: any) => Boolean(q.bot.find((b: any) => b.nome === 'Atlas').daLeggere?.some((x: any) => String(x.apri?.percorso).includes('notes')))
+  assert.equal(ancora(dopo), false)
+  assert.equal(ancora(V.senzaLettura(prima, voce.apri)), false)
+  assert.equal(ancora(togliDaLeggere(prima, voce.apri)), false)
+})
+
+test('a failed read mark leaves the to-read label and says why', async () => {
+  const f = finte()
+  const righe = (f.cli['worktree ps --limit 300'] as any).worktrees as any[]
+  const casa = {
+    workspaceKind: 'folder', worktreeId: 'folder:yaodu', repo: 'notes', displayName: 'side', path: HOME + '/notes', bot: 'Atlas',
+    agents: [{ address: 't-done', state: 'done', agentType: 'claude', conversationName: 'the answer', activity: { listed: true, status: 'done', unread: true, clearable: true } }]
+  }
+  righe.push(casa)
+  const vero = f.dip.lancia
+  f.dip.lancia = async (e, a, s) => {
+    if (a.includes('--read')) throw new Error('read refused')
+    return vero(e, a, s)
+  }
+  const { worker } = await monta(f)
+  const prima = await worker.request('regia.aggiorna')
+  const voce = prima.bot.find((b: any) => b.nome === 'Atlas').daLeggere.find((x: any) => String(x.apri?.percorso).includes('notes'))
+  const esito = await worker.request('regia.apri', { percorso: voce.apri.percorso, terminale: voce.apri.terminale, leggi: true })
+  assert.equal(esito.aperto, true)
+  assert.equal(esito.letto, false)
+  assert.ok(String(esito.nonLetto).includes('read refused'))
+  const dopo = await worker.request('regia.quadro')
+  assert.ok(dopo.bot.find((b: any) => b.nome === 'Atlas').daLeggere.some((x: any) => String(x.apri?.percorso).includes('notes')))
+  const V = await import('../panel/viste.js')
+  assert.equal(V.panoramica(dopo, NOW, {}).includes('to read'), true)
+  assert.ok(V.senzaLettura(prima, { percorso: '/altro', terminale: null }).bot.find((b: any) => b.nome === 'Atlas').daLeggere.some((x: any) => String(x.apri?.percorso).includes('notes')))
+})
+
+test('the misclick guard still drops a button that just moved, and lets a press on the to-read mark through', async () => {
+  const { creaMira } = await import('../panel/mira.js')
+  const ascolta: Record<string, ((e: any) => void)[]> = {}
+  const nodi: any[] = []
+  const documento = {
+    body: { append() {} },
+    documentElement: { clientWidth: 800 },
+    createElement: () => ({ className: '', hidden: true, style: {}, setAttribute() {}, append() {} }),
+    querySelectorAll(sel: string) {
+      if (sel.includes('data-apri')) return nodi
+      return []
+    },
+    addEventListener(tipo: string, f: (e: any) => void) {
+      ;(ascolta[tipo] ??= []).push(f)
+    }
+  }
+  let ora = 1_000
+  const mira = creaMira({
+    dice: () => 'again',
+    documento,
+    adesso: () => ora,
+    fotogramma: (f: () => void) => f(),
+    dopo: () => 0,
+    alto: () => 0,
+    finestra: { innerWidth: 800, devicePixelRatio: 1, addEventListener() {} }
+  })
+  const tasto = (apri: string, leggi = false) => {
+    const dataset: Record<string, string> = { apri }
+    if (leggi) dataset.leggi = '1'
+    const el = {
+      dataset,
+      disabled: false,
+      getBoundingClientRect: () => ({ left: 10, top: 10, right: 80, bottom: 36, width: 70, height: 26 }),
+      closest() { return el },
+      contains() { return false }
+    }
+    return el
+  }
+  const premi = (el: any) => {
+    ora += 50
+    for (const f of ascolta.pointerdown || []) f({ isPrimary: true, button: 0, target: el, clientX: 20, clientY: 20, pointerType: 'mouse', timeStamp: ora, detail: 1 })
+  }
+  mira.prima()
+  const solito = tasto('{"percorso":"home"}')
+  nodi.push(solito)
+  premi(solito)
+  assert.equal(mira.ferma(solito, { detail: 1 }), true)
+  nodi.length = 0
+  const leggi = tasto('{"percorso":"notes","leggi":true}', true)
+  nodi.push(leggi)
+  premi(leggi)
+  assert.equal(mira.ferma(leggi, { detail: 1 }), false)
 })
 
 test('a hierarchy line goes quiet once the work is over, even after a recent worker message', async () => {

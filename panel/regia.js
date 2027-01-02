@@ -526,14 +526,47 @@ function vai(dove) {
   return true
 }
 
-async function apriInOrca(d) {
+/** L'errore del segno «letto», sul bordo del tasto premuto. Il contrassegno resta. */
+function erroreAccanto(el, testo) {
+  let nota = document.getElementById('errore-letto')
+  if (!nota) {
+    nota = document.createElement('div')
+    nota.id = 'errore-letto'
+    nota.className = 'ancora'
+    nota.setAttribute('role', 'status')
+    document.body.append(nota)
+  }
+  nota.textContent = testo
+  nota.hidden = !testo
+  clearTimeout(erroreAccanto.timer)
+  if (!testo || !el || typeof el.getBoundingClientRect !== 'function') return
+  const r = el.getBoundingClientRect()
+  const larga = document.documentElement.clientWidth || innerWidth
+  nota.style.left = Math.max(4, Math.min(r.right - 6, larga - 4) - nota.offsetWidth) + 'px'
+  nota.style.top = Math.max(4, r.bottom - 7) + 'px'
+  erroreAccanto.timer = setTimeout(() => { nota.hidden = true }, 6000)
+}
+
+async function apriInOrca(d, el) {
+  let chiesto = null
+  try {
+    chiesto = JSON.parse(d.apri)
+  } catch {
+    chiesto = null
+  }
   let esito
   try {
-    esito = await api.plugin.request('regia.apri', JSON.parse(d.apri))
+    esito = await api.plugin.request('regia.apri', chiesto)
   } catch {
     esito = { aperto: false }
   }
   if (esito.aperto) {
+    if (chiesto?.leggi && esito.letto && quadro) {
+      quadro = V.senzaLettura(quadro, chiesto)
+      disegna()
+    } else if (chiesto?.leggi && esito.letto === false) {
+      erroreAccanto(el, esito.nonLetto || T.pannello.notMarked)
+    }
     if (esito.motivo) avviso(esito.motivo)
     return
   }
@@ -1405,7 +1438,7 @@ document.addEventListener('click', async (evento) => {
     ricorda('ufficio.filtro', 'stato')
   } else if (d.apri) {
     disegna()
-    await apriInOrca(d)
+    await apriInOrca(d, el)
   }
   // «show all», «show everyone», «clear filters» se ne vanno insieme al filtro: chi li ha premuti da tastiera si ritrova sul
   // tasto che dice «tutti», non in cima alla pagina.

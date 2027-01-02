@@ -1453,6 +1453,43 @@ export function figliDi(bot: Bot, progetti: Progetto[], operai: Operaio[] = [], 
  * I risultati fatti e non aperti di questo bot, anche di una sotto-sessione nel suo worktree. Non sono attese:
  * non finiscono nel conto di «aspetta te». `leggi` sul bersaglio: aprirli segna letto quel worktree, nient'altro.
  */
+/**
+ * Un risultato appena segnato letto sparisce dal quadro, senza aspettare il giro dopo.
+ * Conta solo le voci del bot (`conteggi.daLeggere`): un agente dell'Ufficio con lo stesso posto perde il segno, e non conta due volte.
+ * Stesso posto: percorso, terminale e server. Il resto del quadro resta com'è.
+ */
+export function togliDaLeggere<T extends Quadro>(q: T, b: Bersaglio): T {
+  const stesso = (a: { percorso?: string | null; cartella?: string | null; terminale?: string | null; server?: string }) =>
+    ((a.percorso ?? a.cartella) || null) === (b.percorso ?? null) && (a.terminale || null) === (b.terminale ?? null) && (a.server || '') === (b.server || '')
+  let tolti = 0
+  const bot = q.bot.map((x) => {
+    if (!x.daLeggere?.length) return x
+    const resta = x.daLeggere.filter((v) => !stesso(v.apri))
+    tolti += x.daLeggere.length - resta.length
+    if (resta.length === x.daLeggere.length) return x
+    if (!resta.length) {
+      const copia = { ...x }
+      delete copia.daLeggere
+      return copia
+    }
+    return { ...x, daLeggere: resta }
+  })
+  const progetti = q.progetti.map((p) => ({
+    ...p,
+    agenti: p.agenti.map((a) => {
+      if (!a.daLeggere || !stesso(a)) return a
+      const copia = { ...a }
+      delete copia.daLeggere
+      return copia
+    })
+  }))
+  const n = Math.max(0, (q.conteggi.daLeggere ?? 0) - tolti)
+  const conteggi = { ...q.conteggi }
+  if (n) conteggi.daLeggere = n
+  else delete conteggi.daLeggere
+  return { ...q, bot, progetti, conteggi }
+}
+
 function daLeggereDi(bot: Bot, schede: Scheda[]): { daLeggere?: { nome: string; apri: Bersaglio }[] } {
   const nome = bot.nome.toLowerCase()
   const voci = schede.flatMap((s) => {

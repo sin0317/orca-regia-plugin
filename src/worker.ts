@@ -16,7 +16,7 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { barraSalvata, leggiBarraOrca, memoriaBarra, type BarraOrca } from './gruppi-orca'
 import { apriChat, CASE_BOT, comandiARotazione, dipendenzeVere, dividiPercorso, eseguibileBuono, espandi, FILE_DI_CASA, ID_BOT, ID_CHAT, leggiBarraBot, leggiCliAGiri, leggiFoto, leggiFotoDeiServer, leggiItem, mandaSposta, leggiMotore, leggiRegistro, leggiSandbox, leggiSchedeDi, depositoOrca, mandaRegola, mandaRichiestaPriorita, mandaScelta, rigaRifiuto, type Rifiuto, memoriaCli, memoriaDeposito, SANDBOX, FORSE, type BarraBot, type Dipendenze, type Presa } from './fonti'
-import { anteprimaSposta, chiesteDa, chiesteVive, type MossaChiesta, unaMossa, attesaNuove, avatarDi, livelliSceltiDa, type LivelliScelti, idIgnoto, botScelteDa, chatDiGruppo, chiaveDellaVoce, chiaveScelta, botDellaChiaveScelta, improntaDomanda, titoloItem, RICARICA_PANNELLO, senzaImpronta, stessiQuesiti, prioritaDa, prioritaVive, visteDa, visteNuove, type Ingressi, type PrioritaScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaSceltaDa, messaggioScelta, regolePerBot, richiestePriorita, squadreCon, leadDa, leadDaGerarchia, leadVivi, tenendoGliAssenti, teamDa, testoAvvisoViolazioni, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, vociDellaFila, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, testoAvviso, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
+import { anteprimaSposta, chiesteDa, chiesteVive, type MossaChiesta, unaMossa, attesaNuove, avatarDi, livelliSceltiDa, type LivelliScelti, idIgnoto, botScelteDa, chatDiGruppo, chiaveDellaVoce, chiaveScelta, botDellaChiaveScelta, improntaDomanda, titoloItem, RICARICA_PANNELLO, senzaImpronta, stessiQuesiti, prioritaDa, prioritaVive, visteDa, visteNuove, type Ingressi, type PrioritaScelta, DI_CHI_CHIEDE, componi, corto, destinoScelte, fotoDi, gerarchiaDa, improntaRegole, legamiDa, legamiTra, linguaSceltaDa, messaggioScelta, regolePerBot, richiestePriorita, squadreCon, leadDa, leadDaGerarchia, leadVivi, tenendoGliAssenti, teamDa, testoAvvisoViolazioni, togliDaLeggere, unisciLegami, violazioniNuove, NOME_SERVER, normaCli, normaDomanda, normaMotore, normaSandbox, orchestratoreTra, vociDellaFila, proveFinite, quesitiDi, richiestaScelta, schedaPer, schedeApribili, cartellaDi, scelteVive, serverDi, serverLetto, serverSceltoDa, testoAvviso, voceBarra, type FotoBot, type Legame, type ParteCli, type Squadre } from './norma'
 import { applicaAvvio, avvioDi, avvioIniziale, avvioSalvatoDa, CHIAVE_AVVIO, comeArriva, proponiCoordinatore, valoreCodaBot, type AvvioSalvato } from './avvio'
 import { EDIZIONE } from './edizione'
 import { leggiTemaOrca } from './tema'
@@ -2114,23 +2114,28 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
    * `worktree set --read`: toglie il puntino `unread` del worktree. Si chiama solo dopo che l'apertura di un
    * risultato «da leggere» è riuscita. Non manda messaggi e non risponde a item o permessi.
    */
-  async function segnaWorktreeLetto(b: Bersaglio): Promise<void> {
+  async function segnaWorktreeLetto(b: Bersaglio): Promise<{ letto: boolean; motivo?: string }> {
     const server = typeof b.server === 'string' && NOME_SERVER.test(b.server) ? b.server : ''
     const percorso = typeof b.percorso === 'string' && b.percorso.length < 1024 ? (server ? b.percorso : espandi(b.percorso, dip.casa)) : ''
-    if (!percorso) return
+    if (!percorso) return { letto: false, motivo: 'No workspace to mark read.' }
     let grezze: any[] = (memoria.grezza?.schede ?? []).filter((w: any) => (w?._server ?? '') === server)
     if (!schedeApribili(grezze).length && server) {
       const righe = await leggiSchedeDi(dip, (await leggiImpostazioni()).orca, memoria, server)
       if (righe) grezze = righe
     }
     const scheda = schedaPer(schedeApribili(grezze), percorso, dip.casa)
-    if (!scheda) return
+    if (!scheda) return { letto: false, motivo: 'Cannot find this workspace to mark it read.' }
     try {
       const exe = eseguibileBuono(dip, (await leggiImpostazioni()).orca, memoria)
       await dip.lancia(exe, ['worktree', 'set', '--worktree', scheda.id, '--read', '--json', ...(server ? ['--environment', server] : [])])
     } catch (e) {
-      orca.log('segna letto: ' + messaggio(e))
+      const motivo = messaggio(e)
+      orca.log('segna letto: ' + motivo)
+      return { letto: false, motivo }
     }
+    // Il pannello rilegge questo quadro prima del giro dopo: il risultato non resta «da leggere».
+    if (quadro) quadro = togliDaLeggere(quadro, b)
+    return { letto: true }
   }
 
   async function apri(b: Bersaglio): Promise<{ aperto: boolean; come?: 'terminale' | 'scheda' | 'chat'; motivo?: string }> {
@@ -2257,8 +2262,9 @@ export function avvia(orca: OrcaWorkerApi, dip: Dipendenze = dipendenzeVere()): 
     // Il focus del terminale (il clic di sempre) fa sparire `activity.unread` quando Orca mostra il riquadro.
     // `workspace.open` da un plugin non è un lettore persona, quindi il puntino del worktree (`unread`) resta:
     // solo aprendo questo risultato si chiama `worktree set --read`, che è il comando già di Orca. Non si risponde, non si scrive al bot.
-    if (esito.aperto && bersaglio?.leggi === true) await segnaWorktreeLetto(bersaglio)
-    return esito
+    if (!(esito.aperto && bersaglio?.leggi === true)) return esito
+    const segno = await segnaWorktreeLetto(bersaglio)
+    return segno.letto ? { ...esito, letto: true } : { ...esito, letto: false, nonLetto: segno.motivo }
   })
   // Un'opzione premuta nella coda: la scelta va al bot dell'impostazione, se c'è. Solo da un clic nel pannello, mai da un giro.
   orca.panels.handle('regia.scelta', (chiesta) => scegli(chiesta))

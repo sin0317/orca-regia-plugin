@@ -141,6 +141,42 @@ export function nellaLingua(q) {
 /** Una spiegazione lunga: resta a un clic, chiusa, invece di occupare la pagina con un paragrafo grigio. */
 export const comeSiLegge = (testo) => `<details class="nota"><summary>${T.howToRead}</summary><p>${testo}</p></details>`
 
+/**
+ * Il quadro senza quel risultato «da leggere», appena il segno è riuscito. Stesso posto: percorso, terminale, server.
+ * Il conto scende solo per le voci dei bot. Un agente dell'Ufficio sullo stesso posto perde il segno e non conta due volte.
+ */
+export function senzaLettura(q, b) {
+  if (!q || !b) return q
+  const stesso = (a) => (a?.percorso || a?.cartella || null) === (b.percorso ?? null) && (a?.terminale || null) === (b.terminale ?? null) && (a?.server || '') === (b.server || '')
+  let tolti = 0
+  const bot = (q.bot || []).map((x) => {
+    if (!x.daLeggere?.length) return x
+    const resta = x.daLeggere.filter((v) => !stesso(v.apri))
+    tolti += x.daLeggere.length - resta.length
+    if (resta.length === x.daLeggere.length) return x
+    if (!resta.length) {
+      const copia = { ...x }
+      delete copia.daLeggere
+      return copia
+    }
+    return { ...x, daLeggere: resta }
+  })
+  const progetti = (q.progetti || []).map((p) => ({
+    ...p,
+    agenti: (p.agenti || []).map((a) => {
+      if (!a.daLeggere || !stesso(a)) return a
+      const copia = { ...a }
+      delete copia.daLeggere
+      return copia
+    })
+  }))
+  const n = Math.max(0, (q.conteggi?.daLeggere ?? 0) - tolti)
+  const conteggi = { ...q.conteggi }
+  if (n) conteggi.daLeggere = n
+  else delete conteggi.daLeggere
+  return { ...q, bot, progetti, conteggi }
+}
+
 /** Il bersaglio di un clic: la cartella, il terminale e, se la cosa sta su un server abbinato, quel server. */
 const doveVa = (b) => ({ percorso: b.percorso || null, terminale: b.terminale || null, ...(b.server ? { server: b.server } : {}), ...((b.server || b.chat) && b.bot ? { bot: b.bot } : {}), ...(b.chat && b.bot ? { chat: b.chat } : {}), ...(b.leggi ? { leggi: true } : {}) })
 /** C'è dove andare: una cartella, un terminale, un bot di un server abbinato (la sua casa la trova il worker), o una chat di un bot. */
@@ -148,7 +184,7 @@ const siApre = (b) => Boolean(b && (b.percorso || b.terminale || (b.bot && (b.se
 /** Attributi di un elemento che, cliccato, porta Orca su una scheda o un terminale. */
 export const apri = (bersaglio) =>
   siApre(bersaglio)
-    ? ` data-apri="${e(JSON.stringify(doveVa(bersaglio)))}" title="${T.openInOrca}"`
+    ? ` data-apri="${e(JSON.stringify(doveVa(bersaglio)))}"${bersaglio?.leggi ? ' data-leggi="1"' : ''} title="${T.openInOrca}"`
     : ''
 
 // ---------- interattività: in sola lettura, tranne le scelte della coda (data-scelta) ----------
@@ -162,7 +198,7 @@ export const apri = (bersaglio) =>
 // abbinati leggere). data-info è il riquadro che compare
 // al passaggio del mouse e col fuoco da tastiera: la prima riga è il titolo.
 const bersaglio = (b) => e(JSON.stringify(doveVa(b)))
-export const azApri = (b, ripiego = '') => (siApre(b) ? ` data-apri="${bersaglio(b)}"${ripiego ? ` data-ripiego="${e(ripiego)}"` : ''}` : ripiego ? ` data-vai="${e(ripiego)}"` : '')
+export const azApri = (b, ripiego = '') => (siApre(b) ? ` data-apri="${bersaglio(b)}"${b?.leggi ? ' data-leggi="1"' : ''}${ripiego ? ` data-ripiego="${e(ripiego)}"` : ''}` : ripiego ? ` data-vai="${e(ripiego)}"` : '')
 const azVai = (dove) => ` data-vai="${e(dove)}"`
 const azVista = (vista, stato) => ` data-vista="${vista}"${stato === undefined ? '' : ` data-stato="${e(stato)}"`}`
 export const info = (...righe) => ` data-info="${e(righe.flat().filter(Boolean).join('\n'))}"`
@@ -950,6 +986,7 @@ export function flusso(q, ora) {
       previsto: false,
       stato,
       leggi: b.daLeggere?.length || 0,
+      apriLeggi: b.daLeggere?.[0]?.apri || null,
       msg: conLead.length,
       // Un messaggio di poco fa non tiene acceso il filo: solo chi sta lavorando adesso.
       vivo: stato[0] === 'lavoro',
@@ -1215,7 +1252,7 @@ function figliSvg({ lista = [], usciti = [], nati = [], spenti = [], max = 5, ch
 
 /** Quanto è più alta la carta di chi vive su un server abbinato: la riga col nome del server. */
 const RIGA_SERVER = 12
-function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta', ico, foto = null, sua = null, emoji = null, colore = null, umano = 0, id = '', nome, righe = [], classe = '', azione = '', dice = [], pillola = null, aCapo = false, bollino = null, ctx = null, server = '', soloSegno = false, fuori = '' }) {
+function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta', ico, foto = null, sua = null, emoji = null, colore = null, umano = 0, id = '', nome, righe = [], classe = '', azione = '', dice = [], pillola = null, aCapo = false, bollino = null, ctx = null, server = '', soloSegno = false, fuori = '', apriLeggi = null }) {
   // Quello che si legge sulla carta; `nome` resta la chiave del nodo.
   const scritto0 = nomeBreve({ nome, server })
   const conFoto = Boolean(sua) || haFoto(foto) || Boolean(emoji)
@@ -1229,6 +1266,8 @@ function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta',
   // Una riga può portare un colore suo (`{ t, k }`): è «working» su chi intanto aspetta, in blu sulla carta ambra,
   // che prende anche un bordo blu a sinistra. Così i due stati si leggono insieme.
   const testoDi = (r) => (typeof r === 'string' ? r : r.t), suaDiRiga = (r) => (typeof r === 'string' ? '' : ` anche c-${r.k}`)
+  // La riga «da leggere» è un tasto suo: apre quel risultato e lo segna letto. Il resto della carta apre la chat, e non segna niente.
+  const rigaTesto = (r, dentro) => (typeof r !== 'string' && r.k === 'leggi' && apriLeggi ? `<g class="riga-leggi"${apri(apriLeggi)}>${dentro}</g>` : dentro)
   const ancheLavora = righe.some((r) => typeof r !== 'string')
   const riquadro = `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}"/>${ancheLavora ? `<rect class="anche-l" x="${x - w / 2 + 1}" y="${y - h / 2 + 1}" width="3" height="${h - 2}"/>` : ''}`
   let dentro, tasto = ''
@@ -1236,7 +1275,7 @@ function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta',
     const s = umano ? h - 10 : h < 40 ? h - 12 : conFoto ? 30 : h >= 50 ? 24 : 20, ix = x - w / 2 + (umano ? 5 : conFoto ? 8 : 10), tx = ix + s + 9, larghi = Math.floor((w - (tx - (x - w / 2)) - 5) / 5.75)
     const yn = y - (righe.length * 12 + giuS) / 2 + 3, y0 = yn + giuS, ultima = righe.length - 1
     const faccia = (umano ? fotoUmano(ix, y - s / 2, s, umano) : ritrattoSvg(ico, foto, ix, y - s / 2, s, sua, emoji, colore)) + (ctx ? CTX.metro(ctx, ix, y - s / 2, s, `x="${ix + s / 2}" y="${y + s / 2 + 9}" text-anchor="middle"`) : '')
-    dentro = `${faccia}<text class="nome" x="${tx}" y="${yn}">${e(tronca(scritto0, Math.floor(larghi * 0.76)))}</text>${rigaServer(tx, y0, Math.floor((w - (tx - (x - w / 2)) - 18) / passoS))}${righe.map((r, i) => (pillola && i === ultima ? '' : `<text class="ruolo${i === ultima && righe.length > 1 ? ' st' : ''}${suaDiRiga(r)}" x="${tx}" y="${y0 + 12.5 * (i + 1)}">${e(stringi(testoDi(r), larghi))}</text>`)).join('')}`
+    dentro = `${faccia}<text class="nome" x="${tx}" y="${yn}">${e(tronca(scritto0, Math.floor(larghi * 0.76)))}</text>${rigaServer(tx, y0, Math.floor((w - (tx - (x - w / 2)) - 18) / passoS))}${righe.map((r, i) => (pillola && i === ultima ? '' : rigaTesto(r, `<text class="ruolo${i === ultima && righe.length > 1 ? ' st' : ''}${suaDiRiga(r)}" x="${tx}" y="${y0 + 12.5 * (i + 1)}">${e(stringi(testoDi(r), larghi))}</text>`))).join('')}`
     if (pillola) {
       const t = stringi(testoDi(righe[ultima]), larghi - 3) + ' ›', yp = y0 + 12.5 * righe.length
       tasto = `<g class="pillola clic c-${k}"${pillola.azione}${info(pillola.dice)}${premibile(pillola.chiave, pillola.dice.join('. '))}><rect x="${tx - 4.5}" y="${yp - 10}" width="${Math.round(larga(t) * (id === 'l' ? 6.35 : 5.75) + 9)}" height="14"/><text class="ruolo" x="${tx}" y="${yp}">${e(t)}</text></g>`
@@ -1254,7 +1293,7 @@ function nodo({ x, y, w, h, figli = null, ora = 0, k = 'fermo', forma = 'carta',
     const scritto = bollino ? T.diagramma.msgBadge(bollino.n) : ''
     const lb = bollino ? larga(scritto) * 4.9 + 6 : 0
     const segno = bollino ? `<g class="bollino${bollino.vivo ? ' vivo' : ''}"><rect x="${x + w / 2 - lb - 4}" y="${alto + 4}" width="${lb}" height="12"/><text x="${x + w / 2 - 4 - lb / 2}" y="${alto + 13}" text-anchor="middle">${e(scritto)}</text></g>` : ''
-    dentro = `${ritrattoSvg(ico, foto, x - s / 2, alto + 7, s, sua, emoji, colore)}${ctx ? CTX.metro(ctx, x - s / 2, alto + 7, s, `x="${x + s / 2 + 4}" y="${alto + 7 + s}"`) : ''}${nomi.map((t, i) => `<text class="nome${h >= 62 ? '' : ' piccolo'}" x="${x}" y="${yn + i * 13}" text-anchor="middle">${e(t)}</text>`).join('')}${rigaServer(x - largoS / 2, yn + giu, postoS)}${righe.map((r, i) => `<text class="ruolo${i === righe.length - 1 ? ' st' : ''}${suaDiRiga(r)}" x="${x}" y="${yn + giu + 12.5 * (i + 1)}" text-anchor="middle">${e(tronca(testoDi(r), larghi))}</text>`).join('')}${segno}`
+    dentro = `${ritrattoSvg(ico, foto, x - s / 2, alto + 7, s, sua, emoji, colore)}${ctx ? CTX.metro(ctx, x - s / 2, alto + 7, s, `x="${x + s / 2 + 4}" y="${alto + 7 + s}"`) : ''}${nomi.map((t, i) => `<text class="nome${h >= 62 ? '' : ' piccolo'}" x="${x}" y="${yn + i * 13}" text-anchor="middle">${e(t)}</text>`).join('')}${rigaServer(x - largoS / 2, yn + giu, postoS)}${righe.map((r, i) => rigaTesto(r, `<text class="ruolo${i === righe.length - 1 ? ' st' : ''}${suaDiRiga(r)}" x="${x}" y="${yn + giu + 12.5 * (i + 1)}" text-anchor="middle">${e(tronca(testoDi(r), larghi))}</text>`)).join('')}${segno}`
   }
   const preme = azione ? premibile('nodo:' + nome, [scritto0, server ? T.server.livesOn(server) : '', ...righe.map(testoDi), bollino ? bollino.dice : '', dice[dice.length - 1] || ''].filter(Boolean).join(', ')) : ''
   const appesi = figli ? figliSvg(figli, x - w / 2, y + h / 2, y - h / 2, { nome, ora }).html : ''
@@ -1332,7 +1371,7 @@ function disegno(f, largo, vista = {}) {
   nodi.push({ x: xt, y: Y.tu, w: wt, h: A.tu, forma: 'riga', ico: '·tu', ...(TU() ? { umano: largo ? 256 : 128, nome: TU().nome, righe: TU().righe } : { nome: T.diagramma.you, righe: [] }), classe: 'tu', dice: [TU() ? TU().dice : T.diagramma.you, o ? (o.aspettano ? T.hover.tasksWaitingIn(plurale(o.aspettano, ...T.n.taskIs), o.snodo ? T.coda.theQueue : T.coda.botQueue(o.nome)) : T.hover.nothingWaitingIn(o.snodo ? T.coda.theQueue : T.coda.botQueue(o.nome))) : '', u.aspettano ? T.hover.agentsWaitingTerminals(plurale(u.aspettano, ...T.n.agentIs)) : T.hover.noAgentWaitingTerminals] })
   nodi.push(
     o
-      ? { x: xh, y: Y.lead, w: wh, h: A.lead + (o.leggi ? 12 : 0), k: o.stato[0], forma: 'riga', ico: o.ico, foto: o.foto, sua: o.sua, emoji: o.emoji, colore: o.colore || null, ctx: o.ctx || null, server: o.server || '', id, nome: o.nome, righe: [o.snodo ? T.diagramma.allBots : T.diagramma.orchestrator, ...(o.stato[2] ? [{ t: o.stato[2], k: 'lavoro' }] : []), o.stato[1], ...(o.leggi ? [{ t: o.leggi === 1 ? T.stato.toRead : T.stato.nToRead(o.leggi), k: 'leggi' }] : [])], azione: chatLead, figli: figliDi(o), ora: f.ora, dice: [o.snodo ? T.hover.queueNode : T.hover.orchestrator(o.nome), o.server ? T.server.livesOn(o.server) : '', dueStati(o.stato), o.leggi ? (o.leggi === 1 ? T.stato.toRead : T.stato.nToRead(o.leggi)) : '', o.ctx ? CTX.riga1(o.ctx) : '', dicePerFigli(o), T.hover.queueLine(o.aspettano, o.inCoda), o.consegne ? T.hover.handoffs(plurale(o.consegne, ...T.n.handoff), o.inCorso) : '', o.msgWorker ? T.hover.todayWithWorkers(messaggi(o.msgWorker)) : '', clicChat(o)], pillola: o.aspettano && o.stato[0] === 'aspetta' ? { azione: azVai('coda:decidere'), chiave: 'coda:' + o.nome, dice: [T.hover.tasksWaiting(plurale(o.aspettano, ...T.n.taskIs)), T.hover.queueView] } : null }
+      ? { x: xh, y: Y.lead, w: wh, h: A.lead + (o.leggi ? 12 : 0), k: o.stato[0], forma: 'riga', ico: o.ico, foto: o.foto, sua: o.sua, emoji: o.emoji, colore: o.colore || null, ctx: o.ctx || null, server: o.server || '', id, nome: o.nome, righe: [o.snodo ? T.diagramma.allBots : T.diagramma.orchestrator, ...(o.stato[2] ? [{ t: o.stato[2], k: 'lavoro' }] : []), o.stato[1], ...(o.leggi ? [{ t: o.leggi === 1 ? T.stato.toRead : T.stato.nToRead(o.leggi), k: 'leggi' }] : [])], apriLeggi: o.apriLeggi || null, azione: chatLead, figli: figliDi(o), ora: f.ora, dice: [o.snodo ? T.hover.queueNode : T.hover.orchestrator(o.nome), o.server ? T.server.livesOn(o.server) : '', dueStati(o.stato), o.leggi ? (o.leggi === 1 ? T.stato.toRead : T.stato.nToRead(o.leggi)) : '', o.ctx ? CTX.riga1(o.ctx) : '', dicePerFigli(o), T.hover.queueLine(o.aspettano, o.inCoda), o.consegne ? T.hover.handoffs(plurale(o.consegne, ...T.n.handoff), o.inCorso) : '', o.msgWorker ? T.hover.todayWithWorkers(messaggi(o.msgWorker)) : '', clicChat(o)], pillola: o.aspettano && o.stato[0] === 'aspetta' ? { azione: azVai('coda:decidere'), chiave: 'coda:' + o.nome, dice: [T.hover.tasksWaiting(plurale(o.aspettano, ...T.n.taskIs)), T.hover.queueView] } : null }
       : { x: xh, y: Y.lead, w: wh, h: A.lead, k: 'previsto', forma: 'riga', ico: f.lead, nome: f.lead, righe: [T.diagramma.orchestrator, T.diagramma.notBotYet], classe: 'previsto', dice: [T.hover.orchestrator(f.lead), T.hover.notOrcaBot, T.hover.checkSetting] }
   )
   const statoUfficio = u.aspettano ? `${u.aspettano} ${T.stato.waitingOnYou}` : u.errori ? `${u.errori} ${T.stato.failing}` : T.diagramma.noOneWaiting
@@ -1382,7 +1421,7 @@ function disegno(f, largo, vista = {}) {
     // Con le carte strette lo stato si dice in meno lettere.
     const breve = wb < 96 ? b.stato[1].replace(T.stato.workersBusy, wb < 80 ? T.stato.working : T.stato.workersBusy).replace(T.stato.waitingOnYou, T.stato.forYou) : b.stato[1]
     const rigaLeggi = b.leggi ? { t: b.leggi === 1 ? T.stato.toRead : T.stato.nToRead(b.leggi), k: 'leggi' } : null
-    carteBot.push({ x, y: su + altaRiga[r] / 2, w: wb, h: altaRiga[r], k: b.stato[0], ico: b.ico, foto: b.foto, sua: b.sua, emoji: b.emoji, colore: b.colore || null, ctx: b.ctx || null, server: b.server || '', id, nome: b.nome, aCapo: true, righe: [...(b.stato[2] ? [{ t: wb < 80 ? T.stato.working : b.stato[2], k: 'lavoro' }] : []), breve, ...(rigaLeggi ? [rigaLeggi] : [])], classe: b.previsto ? 'previsto' : '', azione: chat, figli: figliDi(b), ora: f.ora, msg: b.msg ? { n: b.msg, vivo: b.vivo, dice: T.hover.todayWithLead(messaggi(b.msg), f.lead) } : null, dice: [T.hover.botKind(b.nome, b.previsto), b.server ? T.server.livesOn(b.server) : '', b.previsto ? T.hover.notOrcaBotYet : dueStati(b.stato), rigaLeggi ? rigaLeggi.t : '', b.ctx ? CTX.riga1(b.ctx) : '', b.previsto ? '' : f.diTutti ? T.hover.openInQueue(plurale(b.aperti, ...T.n.openItem)) : T.hover.todayWithLead(messaggi(b.msg), f.lead), dicePerFigli(b), ...lavoroDi(b), clicChat(b)] })
+    carteBot.push({ x, y: su + altaRiga[r] / 2, w: wb, h: altaRiga[r], k: b.stato[0], ico: b.ico, foto: b.foto, sua: b.sua, emoji: b.emoji, colore: b.colore || null, ctx: b.ctx || null, server: b.server || '', id, nome: b.nome, aCapo: true, righe: [...(b.stato[2] ? [{ t: wb < 80 ? T.stato.working : b.stato[2], k: 'lavoro' }] : []), breve, ...(rigaLeggi ? [rigaLeggi] : [])], apriLeggi: b.apriLeggi || null, classe: b.previsto ? 'previsto' : '', azione: chat, figli: figliDi(b), ora: f.ora, msg: b.msg ? { n: b.msg, vivo: b.vivo, dice: T.hover.todayWithLead(messaggi(b.msg), f.lead) } : null, dice: [T.hover.botKind(b.nome, b.previsto), b.server ? T.server.livesOn(b.server) : '', b.previsto ? T.hover.notOrcaBotYet : dueStati(b.stato), rigaLeggi ? rigaLeggi.t : '', b.ctx ? CTX.riga1(b.ctx) : '', b.previsto ? '' : f.diTutti ? T.hover.openInQueue(plurale(b.aperti, ...T.n.openItem)) : T.hover.todayWithLead(messaggi(b.msg), f.lead), dicePerFigli(b), ...lavoroDi(b), clicChat(b)] })
   })
   archi.push(...filiBot.sort((x, y) => x[0] - y[0]).map((x) => x[1]))
   nodi.push(...carteBot)
@@ -1619,7 +1658,7 @@ function albero(f, largo, vista = {}) {
         const rigaLeggi = nd.leggi ? { t: nd.leggi === 1 ? T.stato.toRead : T.stato.nToRead(nd.leggi), k: 'leggi' } : null
         const chat = nd.finto ? '' : azApri(nd.chat, 'bot:' + nd.nome)
         const riporta = nd.finto ? '' : b.t.sciolti ? G.treeReportsToYou : nd.sopra === null ? G.treeNoLevel : !a.conGerarchia ? '' : nd.sopra.length ? G.treeReportsTo(nd.sopra.join(', ')) : G.treeReportsToYou
-        nodi.push({ bot: nd.id || '', x: nd.x, y, w: l.w, h: l.h + (nd.stato[2] ? 12 : 0) + (nd.leggi ? 12 : 0), k: nd.stato[0], ico: nd.ico, foto: nd.foto, sua: nd.sua, emoji: nd.emoji, colore: nd.colore || null, ctx: nd.ctx || null, server: nd.server || '', soloSegno: Boolean(Z), id, nome: nd.nome, righe: [...(nd.stato[2] ? [{ t: l.w < 80 ? T.stato.working : nd.stato[2], k: 'lavoro' }] : []), breve, ...(rigaLeggi ? [rigaLeggi] : [])], classe: nd.finto ? 'snodo-team' : l.riga.senza ? 'previsto' : '', azione: chat, figli: figliDi(nd), ora: f.ora, dice: [nd.finto ? G.treeTeam(nd.nome, nd.stato[1]) : T.hover.botKind(nd.nome, false), nd.finto ? '' : b.t.sciolti ? G.treeLoose : nd.livello ? G.treeLevel(nd.livello, b.t.nome) : b.t.nome, riporta, nd.finto ? '' : dueStati(nd.stato), rigaLeggi ? rigaLeggi.t : '', nd.server ? T.server.livesOn(nd.server) : '', nd.finto ? '' : T.hover.botChat(nd.nome, nd.chat)] })
+        nodi.push({ bot: nd.id || '', x: nd.x, y, w: l.w, h: l.h + (nd.stato[2] ? 12 : 0) + (nd.leggi ? 12 : 0), k: nd.stato[0], ico: nd.ico, foto: nd.foto, sua: nd.sua, emoji: nd.emoji, colore: nd.colore || null, ctx: nd.ctx || null, server: nd.server || '', soloSegno: Boolean(Z), id, nome: nd.nome, righe: [...(nd.stato[2] ? [{ t: l.w < 80 ? T.stato.working : nd.stato[2], k: 'lavoro' }] : []), breve, ...(rigaLeggi ? [rigaLeggi] : [])], apriLeggi: nd.apriLeggi || null, classe: nd.finto ? 'snodo-team' : l.riga.senza ? 'previsto' : '', azione: chat, figli: figliDi(nd), ora: f.ora, dice: [nd.finto ? G.treeTeam(nd.nome, nd.stato[1]) : T.hover.botKind(nd.nome, false), nd.finto ? '' : b.t.sciolti ? G.treeLoose : nd.livello ? G.treeLevel(nd.livello, b.t.nome) : b.t.nome, riporta, nd.finto ? '' : dueStati(nd.stato), rigaLeggi ? rigaLeggi.t : '', nd.server ? T.server.livesOn(nd.server) : '', nd.finto ? '' : T.hover.botChat(nd.nome, nd.chat)] })
       }
     }
   }
@@ -2456,7 +2495,7 @@ function tabellaBot(b, ora, n, q, vista) {
   const [k, testo, lavora] = statoBot(b)
   const letture = b.daLeggere || []
   const prove = inSandbox(q).perBot.get(b.id)
-  const marcaLeggi = letture.length ? `<span class="stato leggi">${segno('leggi')}${e(letture.length === 1 ? T.stato.toRead : T.stato.nToRead(letture.length))}</span>` : ''
+  const marcaLeggi = letture.length ? `<button type="button" class="stato leggi" data-k="leggi:${e(b.id)}"${apri(letture[0].apri)}>${segno('leggi')}${e(letture.length === 1 ? T.stato.toRead : T.stato.nToRead(letture.length))}</button>` : ''
   const statoAttesa = k === 'aspetta'
     ? `<button type="button" class="stato ${k} vai-attesa"${azVai('coda:decidere')} title="${e(T.stato.waitingLink)}" aria-label="${e(T.stato.waitingLink)}">${segno(k)}${e(testo)}</button>`
     : `<span class="stato ${k}">${segno(k)}${e(testo)}</span>`

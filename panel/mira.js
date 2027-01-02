@@ -190,6 +190,12 @@ export function creaMira({ dice, documento = document, adesso = () => performanc
   function ferma(el, evento) {
     const p = pressione, id = chi(el)
     pressione = null
+    // Il contrassegno «da leggere» è il tasto che si è premuto: chi lo ha sotto il puntatore lo ha scelto.
+    // Un altro tasto protetto, anche se gli è appena scivolato sotto, non parte. La mira del resto non cambia.
+    if (el && el.dataset && el.dataset.leggi === '1' && p && p.id === id && evento.detail !== 0) {
+      suo()
+      return false
+    }
     // Senza un puntatore che ha premuto è la tastiera, o un lettore di schermo: passa sempre. Premuto su un tasto e
     // lasciato su un altro non passa: è lo stesso nodo della pagina, che intanto è diventato un altro tasto.
     if (p && evento.detail !== 0 && !(p.id === id && p.vale)) {
